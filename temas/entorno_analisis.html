@@ -25,6 +25,7 @@
         <li><a href="hardware.html">Descripción del hardware</a></li>
         <li><a href="imagen_sistema.html" class="pending">Imagen del sistema operativo</a></li>
       </ul>
+
       <h4>Configuración del sistema</h4>
       <ul>
         <li><a href="conexion_wifi.html">Conexión WiFi y SSH</a></li>
@@ -41,7 +42,7 @@
 
       <h4>Análisis de datos</h4>
       <ul>
-        <li><a href="entorno_analisis.html" class="active">Entorno de análisis (conda + Docker)</a></li>
+        <li><a href="entorno_analisis.html" class="active">Entorno de análisis</a></li>
         <li><a href="descarga_sesiones.html">Descarga de sesiones</a></li>
       </ul>
     </nav>
@@ -53,173 +54,368 @@
     <header class="page-header">
       <p class="kicker">Análisis de datos</p>
       <h1>Entorno de análisis</h1>
-      <p class="lede">El pipeline de análisis usa dos entornos complementarios: <strong>conda</strong> para el desarrollo iterativo en la PC y <strong>Docker</strong> para el despliegue reproducible del pipeline validado.</p>
+      <p class="lede">El pipeline de análisis corre íntegramente en un entorno <strong>Conda</strong> gestionado mediante <code>environment.yml</code>. Los datos se procesan en la PC de análisis sobre los archivos CSV descargados desde Google Drive.</p>
     </header>
 
+    <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
-      <h2>Flujo de trabajo general</h2>
-      <p>El diagrama muestra la dinámica de trabajo desde la exploración hasta el despliegue. El archivo <code>requirements.txt</code> es el puente entre ambos entornos: se genera desde conda cuando el entorno está estable y Docker lo usa para construir la imagen.</p>
-      <figure style="margin:24px 0;">
-        <img src="../assets/img/flujo_trabajo.svg"
-             alt="Diagrama del flujo de trabajo: desarrollo en conda, requirements.txt como puente, despliegue en Docker"
-             style="width:100%;max-width:760px;display:block;">
-        <figcaption style="font-size:0.88rem;color:#666;font-style:italic;margin-top:8px;">
-          Figura 1 — Dinámica de trabajo: desarrollo diario en conda, despliegue reproducible en Docker.
-        </figcaption>
-      </figure>
-    </section>
+      <h2>Visión general del flujo de datos</h2>
+      <p>Los datos recorren cuatro etapas desde la captura en campo hasta el análisis. Los archivos CSV originales se conservan en Google Drive como fuente de verdad y nunca se modifican localmente.</p>
 
-    <section>
-      <h2>Flujo de datos</h2>
-      <p>Los datos recorren cuatro etapas desde la captura en campo hasta el despliegue del pipeline. Los archivos CSV originales se conservan en Drive como fuente de verdad y nunca se modifican.</p>
-      <figure style="margin:24px 0;">
-        <img src="../assets/img/flujo_datos.svg"
-             alt="Diagrama del flujo de datos: Raspberry Pi captura, sube a Drive, PC descarga y analiza, Docker despliega"
-             style="width:100%;max-width:820px;display:block;">
-        <figcaption style="font-size:0.88rem;color:#666;font-style:italic;margin-top:8px;">
-          Figura 2 — Flujo completo de datos: desde la captura en campo hasta el despliegue del pipeline de análisis.
-        </figcaption>
-      </figure>
-    </section>
-
-    <section>
-      <h2>Entorno conda — desarrollo diario</h2>
-      <p>Conda aísla las dependencias del proyecto del Python del sistema. Se usa para exploración interactiva con Jupyter, pruebas de código y desarrollo del pipeline.</p>
-
-      <h3>Crear el entorno</h3>
-      <pre><code>conda create -n gnss-analysis python=3.11
-conda activate gnss-analysis</code></pre>
-
-      <h3>Instalar dependencias iniciales</h3>
-      <p>Las dependencias se instalan a medida que el proyecto las requiere, no todas de golpe. Las principales son:</p>
-      <pre><code>pip install pandas numpy scipy scikit-learn
-pip install matplotlib seaborn
-pip install google-auth-oauthlib google-api-python-client
-pip install pyarrow jupyter</code></pre>
-
-      <h3>Activar el entorno en cada sesión</h3>
-      <pre><code>conda activate gnss-analysis</code></pre>
-
-      <h3>Exportar el entorno cuando esté estable</h3>
-      <p>Una vez que el pipeline está validado, se exporta el entorno para generar el <code>requirements.txt</code> que usará Docker:</p>
-      <pre><code># Exportar solo los paquetes instalados con pip (sin dependencias del sistema)
-pip freeze > requirements.txt</code></pre>
-
-      <div class="callout">
-        <span class="tag">buena práctica</span>
-        <p style="margin-bottom:0;">No exportar <code>requirements.txt</code> en cada iteración — solo cuando el pipeline está validado y listo para empaquetar. Así el archivo refleja exactamente lo que se usa, sin paquetes de exploración temporales.</p>
-      </div>
-    </section>
-
-    <section>
-      <h2>Docker — despliegue reproducible</h2>
-      <p>Docker empaqueta el pipeline y todas sus dependencias en una imagen que corre de forma idéntica en cualquier máquina — la PC de desarrollo, un servidor VPS, o un entorno de CI. Garantiza que el análisis es reproducible independientemente del sistema operativo del equipo que lo ejecute.</p>
-
-      <h3>Estructura del Dockerfile</h3>
-      <pre><code>FROM python:3.11-slim
-
-WORKDIR /app
-
-# Copiar dependencias e instalar
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copiar el código del pipeline
-COPY . .
-
-# Ejecutar el pipeline principal
-CMD ["python", "pipeline.py"]</code></pre>
-
-      <h3>Construir la imagen</h3>
-      <pre><code>docker build -t gnss-analysis:latest .</code></pre>
-
-      <h3>Ejecutar el pipeline</h3>
-      <pre><code># Montando la carpeta de datos local
-docker run --rm \
-  -v $(pwd)/datos:/app/datos \
-  gnss-analysis:latest</code></pre>
-
-      <div class="callout">
-        <span class="tag">nota</span>
-        <p style="margin-bottom:0;">El flag <code>-v $(pwd)/datos:/app/datos</code> monta la carpeta local <code>datos/</code> dentro del contenedor. Los archivos CSV descargados desde Drive están disponibles para el pipeline sin necesidad de copiarlos dentro de la imagen.</p>
-      </div>
-
-      <h3>Despliegue en servidor VPS</h3>
-      <p>Para ejecutar el pipeline de forma automática en un servidor, los pasos son:</p>
-      <ol>
-        <li>Subir la imagen a un registro (Docker Hub o GitHub Container Registry)</li>
-        <li>En el servidor: <code>docker pull</code> y configurar un cron job o systemd timer</li>
-        <li>El pipeline descarga los datos nuevos de Drive, ejecuta el análisis y guarda los resultados</li>
-      </ol>
-      <pre><code># Ejemplo: publicar imagen en GitHub Container Registry
-docker tag gnss-analysis:latest ghcr.io/USUARIO/gnss-analysis:latest
-docker push ghcr.io/USUARIO/gnss-analysis:latest</code></pre>
-    </section>
-
-    <section>
-      <h2>Comparación de entornos</h2>
       <table>
-        <thead>
-          <tr>
-            <th>Característica</th>
-            <th>conda</th>
-            <th>Docker</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Uso principal</td>
-            <td>Desarrollo interactivo, EDA, iteración</td>
-            <td>Pipeline validado, despliegue, reproducibilidad</td>
-          </tr>
-          <tr>
-            <td>Aislamiento</td>
-            <td>Librerías Python</td>
-            <td>Sistema operativo completo</td>
-          </tr>
-          <tr>
-            <td>Jupyter notebooks</td>
-            <td>✓ Nativo</td>
-            <td>Posible, pero poco práctico para EDA</td>
-          </tr>
-          <tr>
-            <td>Reproducibilidad</td>
-            <td>Alta (con <code>requirements.txt</code>)</td>
-            <td>Total (imagen inmutable)</td>
-          </tr>
-          <tr>
-            <td>Portabilidad</td>
-            <td>Requiere conda instalado</td>
-            <td>Corre en cualquier máquina con Docker</td>
-          </tr>
-          <tr>
-            <td>Automatización en servidor</td>
-            <td>Posible, pero frágil</td>
-            <td>Estándar de la industria</td>
-          </tr>
-        </tbody>
+        <tr><th>Etapa</th><th>Dónde ocurre</th><th>Script</th><th>Salida</th></tr>
+        <tr>
+          <td>1. Captura</td>
+          <td>Raspberry Pi 5 (vehículo)</td>
+          <td><code>adquisicion.py</code></td>
+          <td>CSV en microSD → Google Drive</td>
+        </tr>
+        <tr>
+          <td>2. Descarga</td>
+          <td>PC de análisis</td>
+          <td><code>descargar_datos.py</code></td>
+          <td><code>datos/YYYYMMDD/</code> local</td>
+        </tr>
+        <tr>
+          <td>3. Fusión</td>
+          <td>PC de análisis</td>
+          <td><code>fusion_sensores.py</code></td>
+          <td>DataFrame a 100 Hz (IMU + GNSS + baro)</td>
+        </tr>
+        <tr>
+          <td>4. Preprocesamiento</td>
+          <td>PC de análisis</td>
+          <td><code>preprocesar.py</code></td>
+          <td>Matriz de 19 features, régimen &ge; 50 km/h</td>
+        </tr>
       </table>
     </section>
 
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Modos de funcionamiento del sistema</h2>
+      <p>El sistema de adquisición opera en tres modos mutuamente excluyentes, seleccionados físicamente mediante un interruptor de tres posiciones antes de encender la unidad. El modo no puede cambiarse en caliente.</p>
+
+      <table>
+        <tr><th>Modo</th><th>Posición palanca</th><th>Script activo</th><th>LED</th></tr>
+        <tr>
+          <td><strong>Captura</strong></td>
+          <td>Delantera</td>
+          <td><code>adquisicion.py</code></td>
+          <td>Parpadeo 1 Hz</td>
+        </tr>
+        <tr>
+          <td><strong>Sincronización</strong></td>
+          <td>Trasera</td>
+          <td><code>sincronizacion.py</code></td>
+          <td>Parpadeo 5 Hz → fijo al completar</td>
+        </tr>
+        <tr>
+          <td><strong>Configuración</strong></td>
+          <td>Centro</td>
+          <td><code>configurar_sistema.py</code> (vía SSH)</td>
+          <td>Fijo encendido</td>
+        </tr>
+      </table>
+
+      <div class="callout">
+        <span class="tag">arranque automático</span>
+        <p style="margin-bottom:0;">El servicio <code>adquisicion.service</code> (systemd) inicia <code>control.py</code> automáticamente al encender la Raspberry Pi. <code>control.py</code> lee la posición del interruptor GPIO y lanza el script correspondiente. No se requiere intervención manual tras el encendido.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Modo captura — flujo de adquisición</h2>
+      <p>En modo captura, <code>adquisicion.py</code> lanza un proceso independiente por sensor usando <code>multiprocessing</code>. Los tres procesos escriben de forma concurrente en archivos CSV separados.</p>
+
+      <table>
+        <tr><th>Archivo generado</th><th>Sensor</th><th>Columnas</th><th>Frecuencia</th></tr>
+        <tr>
+          <td><code>imu_YYYYMMDD_HHMMSS.csv</code></td>
+          <td>BMI270</td>
+          <td><code>timestamp_sys, acc_x, acc_y, acc_z, gyr_x, gyr_y, gyr_z</code></td>
+          <td>100 Hz</td>
+        </tr>
+        <tr>
+          <td><code>gnss_YYYYMMDD_HHMMSS.csv</code></td>
+          <td>NEO-M9N</td>
+          <td><code>timestamp_sys, hora_gnss, latitude, longitude, altitude_m, speed_kmh, course, num_sats, hdop</code></td>
+          <td>5 Hz</td>
+        </tr>
+        <tr>
+          <td><code>baro_YYYYMMDD_HHMMSS.csv</code></td>
+          <td>BMP280</td>
+          <td><code>timestamp_sys, pressure_hpa</code></td>
+          <td>5 Hz</td>
+        </tr>
+      </table>
+
+      <div class="callout callout-warn">
+        <span class="tag">archivo GNSS opcional</span>
+        <p style="margin-bottom:0;">El archivo <code>gnss_*.csv</code> puede estar ausente si no se obtuvo fix satelital durante la sesión. Los archivos IMU y barométrico siempre están presentes. <code>fusion_sensores.py</code> lo maneja como caso normal, dejando las columnas GNSS en <code>NaN</code>.</p>
+      </div>
+
+      <p>Los datos no se escriben muestra a muestra a disco. Cada proceso acumula muestras en un buffer en RAM y realiza volcados periódicos, equilibrando el consumo de memoria con el desgaste de la microSD. Al apagar la unidad con el botón físico, cada proceso cierra su buffer y su archivo correctamente antes de terminar.</p>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Modo sincronización — subida a Google Drive</h2>
+      <p>Al cambiar al modo sincronización, <code>sincronizacion.py</code> transfiere las sesiones pendientes desde la microSD a Google Drive.</p>
+
+      <ol>
+        <li>Espera conexión a internet (WiFi o punto de acceso móvil)</li>
+        <li>Sincroniza el RTC vía NTP y propaga el tiempo al reloj del sistema operativo con <code>hwclock --systohc</code></li>
+        <li>Autentica con la API de Google Drive mediante OAuth 2.0</li>
+        <li>Sube cada archivo CSV a <code>proyecto-gnss/YYYYMMDD/</code> en Drive</li>
+        <li>Verifica la integridad comparando el MD5 local con el reportado por Drive</li>
+        <li>Si el MD5 coincide, elimina el archivo local. Si no coincide, lo conserva para el siguiente ciclo (hasta 3 reintentos por archivo)</li>
+      </ol>
+
+      <div class="callout">
+        <span class="tag">seguridad de datos</span>
+        <p style="margin-bottom:0;">Los archivos locales se eliminan <em>únicamente</em> después de confirmar la integridad de la copia en Drive. Si la subida falla o el hash no coincide, el archivo permanece en la microSD para el siguiente ciclo de sincronización.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Descarga en la PC de análisis</h2>
+      <p><code>descargar_datos.py</code> descarga las sesiones desde Google Drive a la PC de análisis. Es el punto de entrada al pipeline de análisis.</p>
+
+      <h3>Uso</h3>
+      <pre><code># Descargar todas las sesiones pendientes
+python descargar_datos.py
+
+# Solo un día específico
+python descargar_datos.py --fecha 20261030
+
+# Listar sesiones disponibles sin descargar
+python descargar_datos.py --listar</code></pre>
+
+      <p>El script verifica la integridad de cada archivo por MD5 antes y después de la descarga. Si el archivo ya existe localmente con el mismo hash, lo omite sin sobrescribir. Puede ejecutarse repetidamente sin riesgo de duplicar ni corromper datos.</p>
+
+      <p>La estructura local resultante replica la de Drive:</p>
+      <pre><code>datos/
+  20261026/
+    imu_20261026_152022.csv
+    gnss_20261026_152022.csv
+    baro_20261026_152022.csv
+  20261030/
+    imu_20261030_091543.csv
+    baro_20261030_091543.csv    ← gnss ausente si no hubo fix</code></pre>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Fusión de sensores — <code>fusion_sensores.py</code></h2>
+      <p>Los tres archivos CSV operan a frecuencias distintas. <code>fusion_sensores.py</code> los integra en un único DataFrame a 100 Hz usando el IMU como eje temporal.</p>
+
+      <h3>API pública</h3>
+      <pre><code>from fusion_sensores import listar_dias, listar_sesiones, cargar_sesiones
+
+# Ver días disponibles
+for dia in listar_dias():
+    print(dia)
+
+# Ver sesiones de un día
+for s in listar_sesiones("20261030"):
+    print(s)
+
+# Cargar una sesión
+df, sesiones = cargar_sesiones(
+    desde=("20261030", "152022"),
+    hasta=("20261030", "152022"),
+)
+
+# Cargar un rango (puede cruzar medianoche, máximo 7 días)
+df, sesiones = cargar_sesiones(
+    desde=("20261030", "221223"),
+    hasta=("20261031", "012343"),
+)</code></pre>
+
+      <h3>Estrategia de fusión</h3>
+      <p>La fusión usa <code>merge_asof(direction="backward")</code>: cada muestra IMU hereda el valor GNSS y barométrico más reciente sin exceder su marca de tiempo. No se generan valores interpolados. Los períodos sin fix GNSS quedan con <code>NaN</code> en las columnas de posición y velocidad.</p>
+
+      <h3>Filtro de calidad GNSS</h3>
+      <p>Antes de la fusión, cada trama GNSS se evalúa. Las que no cumplen ambos criterios tienen sus columnas de posición y velocidad invalidadas (<code>NaN</code>), pero <code>hdop</code> y <code>num_sats</code> se conservan para trazabilidad.</p>
+
+      <table>
+        <tr><th>Criterio</th><th>Umbral</th><th>Columnas afectadas si falla</th></tr>
+        <tr>
+          <td>Dilución horizontal (HDOP)</td>
+          <td>&le; 2.0</td>
+          <td rowspan="2"><code>latitude, longitude, altitude_m, speed_kmh, course</code> → <code>NaN</code></td>
+        </tr>
+        <tr>
+          <td>Satélites visibles</td>
+          <td>&ge; 4</td>
+        </tr>
+      </table>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Preprocesamiento — <code>preprocesar.py</code></h2>
+      <p>Recibe el DataFrame fusionado y entrega la matriz de features lista para el pipeline de clasificación.</p>
+
+      <h3>Uso</h3>
+      <pre><code>from fusion_sensores import cargar_sesiones
+from preprocesar import preprocesar, FEATURES
+
+df_raw, _ = cargar_sesiones(
+    desde=("20261030", "152022"),
+    hasta=("20261030", "152022"),
+)
+df = preprocesar(df_raw)
+X  = df[FEATURES].values   # matriz de entrada al pipeline ML</code></pre>
+
+      <h3>Filtro de régimen de velocidad</h3>
+      <p>El análisis se focaliza en el régimen de alta velocidad. El filtro clasifica cada fila en tres categorías:</p>
+
+      <table>
+        <tr><th>Condición</th><th>Acción</th><th>Razón</th></tr>
+        <tr>
+          <td><code>speed_kmh &ge; 50</code></td>
+          <td>Conservar</td>
+          <td>Régimen carretero confirmado</td>
+        </tr>
+        <tr>
+          <td><code>speed_kmh &lt; 50</code></td>
+          <td>Descartar</td>
+          <td>Baja velocidad confirmada</td>
+        </tr>
+        <tr>
+          <td><code>speed_kmh = NaN</code></td>
+          <td>Conservar</td>
+          <td>Régimen desconocido: el GNSS no pudo calcular la velocidad, pero el vehículo pudo estar a alta velocidad (tormenta, cañón, túnel). IMU y baro siguen disponibles.</td>
+        </tr>
+      </table>
+
+      <div class="callout callout-warn">
+        <span class="tag">NaN no es baja velocidad</span>
+        <p style="margin-bottom:0;">Un <code>NaN</code> en <code>speed_kmh</code> indica que <code>hdop</code> o <code>num_sats</code> superaron el umbral de calidad, no que el vehículo esté detenido. Descartar esas filas implicaría perder eventos de riesgo ocurridos con señal GNSS degradada, que son precisamente los escenarios de mayor interés.</p>
+      </div>
+
+      <h3>Vector de 19 features</h3>
+      <p>Tras el filtro, el preprocesador calcula las variables derivadas y entrega el vector completo de features al pipeline:</p>
+
+      <table>
+        <tr><th>Origen</th><th>Feature</th><th>Descripción</th></tr>
+        <tr>
+          <td rowspan="6">IMU directo</td>
+          <td><code>acc_x, acc_y, acc_z</code></td>
+          <td>Aceleración lineal por eje (g)</td>
+        </tr>
+        <tr>
+          <td><code>gyr_x, gyr_y, gyr_z</code></td>
+          <td>Velocidad angular por eje (°/s)</td>
+        </tr>
+        <tr>
+          <td rowspan="2" style="display:none;"></td>
+        </tr>
+        <tr>
+          <td rowspan="7">IMU derivado</td>
+          <td><code>accel_mag</code></td>
+          <td>Magnitud del vector de aceleración</td>
+        </tr>
+        <tr>
+          <td><code>gyro_mag</code></td>
+          <td>Magnitud del vector de giro</td>
+        </tr>
+        <tr>
+          <td><code>jerk</code></td>
+          <td>Derivada de <code>accel_mag</code> respecto al tiempo</td>
+        </tr>
+        <tr>
+          <td><code>accel_mag_mean, accel_mag_std</code></td>
+          <td>Media y desviación estándar de aceleración en ventana 1 s</td>
+        </tr>
+        <tr>
+          <td><code>gyro_mag_mean, gyro_mag_std</code></td>
+          <td>Media y desviación estándar de giro en ventana 1 s</td>
+        </tr>
+        <tr>
+          <td rowspan="4">GNSS</td>
+          <td><code>speed_kmh</code></td>
+          <td>Velocidad sobre el suelo (puede ser NaN)</td>
+        </tr>
+        <tr>
+          <td><code>course</code></td>
+          <td>Rumbo 0–360° (puede ser NaN)</td>
+        </tr>
+        <tr>
+          <td><code>delta_speed</code></td>
+          <td>Variación de velocidad entre tramas GNSS</td>
+        </tr>
+        <tr>
+          <td><code>delta_course</code></td>
+          <td>Variación circular de rumbo (maneja cruce 0°/360°)</td>
+        </tr>
+        <tr>
+          <td rowspan="2">Barométrico</td>
+          <td><code>pressure_hpa</code></td>
+          <td>Presión barométrica (hPa)</td>
+        </tr>
+        <tr>
+          <td><code>grad_presion</code></td>
+          <td>Gradiente de presión entre muestras</td>
+        </tr>
+      </table>
+
+      <div class="callout">
+        <span class="tag">fusión asimétrica</span>
+        <p style="margin-bottom:0;">El IMU es el sensor primario: siempre disponible, nunca opcional. El GNSS es secundario: aporta velocidad y rumbo cuando la señal lo permite. El pipeline continúa operando con IMU y barométrico cuando el GNSS está degradado. Ningún evento de riesgo se descarta por ausencia de señal GNSS.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Entorno Conda — configuración</h2>
+      <p>El entorno de análisis se gestiona con Conda y se distribuye mediante <code>environment.yml</code> para garantizar reproducibilidad.</p>
+
+      <h3>Crear el entorno desde <code>environment.yml</code></h3>
+      <pre><code>conda env create -f environment.yml
+conda activate gnss-analysis</code></pre>
+
+      <h3>Dependencias principales</h3>
+      <pre><code>conda install pandas numpy scipy scikit-learn
+conda install matplotlib seaborn
+conda install -c conda-forge google-auth-oauthlib google-api-python-client
+conda install pyarrow jupyterlab</code></pre>
+
+      <h3>Exportar el entorno</h3>
+      <pre><code># Exportar entorno completo (para distribución)
+conda env export > environment.yml
+
+# Exportar solo dependencias instaladas manualmente (más limpio)
+conda env export --from-history > environment.yml</code></pre>
+
+      <h3>Activar en cada sesión de trabajo</h3>
+      <pre><code>conda activate gnss-analysis</code></pre>
+
+      <div class="callout">
+        <span class="tag">por qué conda y no pip</span>
+        <p style="margin-bottom:0;">Conda aísla las dependencias del proyecto del Python del sistema operativo. Esto evita conflictos de versiones entre proyectos y permite recrear el entorno exacto en cualquier máquina con un solo comando. El archivo <code>environment.yml</code> del repositorio siempre refleja el entorno validado.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
       <h2>Estructura del repositorio gnss-analysis</h2>
       <pre><code>gnss-analysis/
-  descargar_datos.py       ← descarga CSVs desde Drive
-  fusion_sensores.py       ← merge_asof + forward-fill
-  pipeline.py              ← punto de entrada principal
-  pipeline/
-    anomalias.py           ← MCD + Isolation Forest
-    clustering.py          ← DBSCAN
-    clasificador.py        ← Random Forest
-  visualizacion/
-    recorridos.py          ← mapas geoespaciales
-    heatmaps.py            ← velocidad y tiempos de espera
-  notebooks/               ← exploración y EDA
-  datos/                   ← en .gitignore (CSVs locales)
-  Dockerfile
-  requirements.txt
-  environment.yml          ← entorno conda exportado
-  .gitignore</code></pre>
+  descargar_datos.py       ← descarga CSVs desde Google Drive (OAuth + MD5)
+  fusion_sensores.py       ← merge_asof + filtro calidad GNSS
+  preprocesar.py           ← filtro velocidad + 19 features
+  datos/                   ← en .gitignore (CSVs locales, no se suben al repo)
+  environment.yml          ← entorno Conda reproducible
+  token.json               ← en .gitignore (credencial OAuth, nunca commitear)</code></pre>
+
+      <div class="callout callout-warn">
+        <span class="tag">seguridad</span>
+        <p style="margin-bottom:0;"><code>token.json</code> contiene las credenciales OAuth del usuario. Este archivo está en <code>.gitignore</code> y nunca debe subirse al repositorio. Para obtenerlo en un equipo nuevo, ejecutar el script de autorización OAuth con la cuenta de Google del proyecto.</p>
+      </div>
     </section>
 
   </main>
