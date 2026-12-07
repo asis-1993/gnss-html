@@ -242,9 +242,10 @@
 }</code></pre>
       </div>
 
-      <div class="callout callout-warn">
-        <span class="tag">no modificar en campo</span>
-        <p style="margin-bottom:0;">Cambiar <code>gnss_mode</code> o <code>imu_range_g</code> produce datos incompatibles con sesiones anteriores. El pipeline de análisis asume un rango fijo de ±8 g para normalizar las señales del acelerómetro. Cualquier cambio en <code>config.json</code> requiere revalidar el pipeline completo.</p>
+      <div class="callout">
+        <span class="tag">versatilidad del sistema</span>
+        <p>El sistema de adquisición no está restringido a un único perfil. Los parámetros de <code>config.json</code> permiten adaptar el hardware a otras tareas: captura en vehículos de diferente categoría, distintos rangos de aceleración, o frecuencias de muestreo ajustadas al fenómeno de interés. El M5Stack M135 y la RPi 5 tienen capacidad para múltiples configuraciones de operación.</p>
+        <p style="margin-bottom:0;">Para el presente proyecto — clasificación de eventos de riesgo en LCV en la CF-190 — los valores están fijos en los que se muestran arriba. Cambiarlos produce sesiones con características distintas que no son directamente comparables entre sí, y el pipeline de análisis tendría que revalidarse con los nuevos parámetros.</p>
       </div>
     </section>
 
