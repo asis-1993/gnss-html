@@ -86,18 +86,21 @@
       <p>El NEO-M9N soporta varios modos de navegación dinámicos, cada uno optimizado para un tipo de movimiento distinto. El modo <strong>Automotive (4)</strong> es el que mejor se adapta a las condiciones de la CF-190 Oaxaca–Puebla.</p>
 
       <table>
-        <tr><th>Modo</th><th>Valor</th><th>Velocidad máxima</th><th>Uso típico</th></tr>
-        <tr><td>Portable</td><td>0</td><td>sin límite</td><td>Uso general, configuración por defecto de fábrica</td></tr>
-        <tr><td>Stationary</td><td>2</td><td>0 km/h</td><td>Estación fija, alta precisión estática</td></tr>
-        <tr><td>Pedestrian</td><td>3</td><td>30 km/h</td><td>Movimiento lento a pie</td></tr>
-        <tr><td><strong>Automotive</strong></td><td><strong>4</strong></td><td><strong>100 km/h</strong></td><td><strong>Vehículos terrestres en carretera ✓</strong></td></tr>
-        <tr><td>Sea</td><td>5</td><td>125 km/h</td><td>Embarcaciones</td></tr>
-        <tr><td>Airborne 1G</td><td>6</td><td>500 km/h</td><td>Aeronaves de baja dinámica</td></tr>
+        <tr><th>Modo</th><th>Valor</th><th>Vel. horizontal máx.</th><th>Altitud máx.</th><th>Uso típico</th></tr>
+        <tr><td>Portable</td><td>0</td><td>310 m/s (1 116 km/h)</td><td>12 000 m</td><td>Uso general, configuración por defecto de fábrica</td></tr>
+        <tr><td>Stationary</td><td>2</td><td>10 m/s (36 km/h)</td><td>9 000 m</td><td>Estación fija, alta precisión estática</td></tr>
+        <tr><td>Pedestrian</td><td>3</td><td>30 m/s (108 km/h)</td><td>9 000 m</td><td>Movimiento lento a pie</td></tr>
+        <tr><td><strong>Automotive</strong></td><td><strong>4</strong></td><td><strong>100 m/s (360 km/h)</strong></td><td><strong>6 000 m</strong></td><td><strong>Vehículos terrestres en carretera ✓</strong></td></tr>
+        <tr><td>At sea</td><td>5</td><td>25 m/s (90 km/h)</td><td>500 m</td><td>Embarcaciones</td></tr>
+        <tr><td>Airborne &lt;1g</td><td>6</td><td>100 m/s (360 km/h)</td><td>80 000 m</td><td>Aeronaves de baja dinámica</td></tr>
+        <tr><td>Airborne &lt;2g</td><td>7</td><td>250 m/s (900 km/h)</td><td>80 000 m</td><td>Aeronaves de dinámica media</td></tr>
+        <tr><td>Airborne &lt;4g</td><td>8</td><td>500 m/s (1 800 km/h)</td><td>80 000 m</td><td>Aeronaves de alta dinámica</td></tr>
       </table>
+      <p style="font-size:0.85em;color:var(--ink-soft);margin-top:0.4em;">Fuente: NEO-M9N Integration Manual UBX-19014286, Tabla 4 — Dynamic platform model details.</p>
 
-      <div class="callout callout-warn">
-        <span class="tag">velocidad máxima</span>
-        <p style="margin-bottom:0;">El modo Automotive tiene un límite de <strong>100 km/h</strong>. Las furgonetas LCV en la CF-190 operan habitualmente entre 60 y 90 km/h en segmentos de alta velocidad — dentro del rango. Si se detecta velocidad reportada en 0 de forma persistente mientras el vehículo se mueve, verificar que el modo no haya sido reiniciado a Portable por una pérdida de energía.</p>
+      <div class="callout">
+        <span class="tag">por qué Automotive y no Portable</span>
+        <p style="margin-bottom:0;">Portable soporta velocidades más altas (310 m/s) pero aplica un filtro cinemático genérico que no restringe la dinámica del movimiento. En modo Automotive el receptor asume que el objeto se mueve sobre una superficie terrestre y aplica restricciones físicas coherentes con un vehículo: descarta posiciones que impliquen saltos imposibles en la trayectoria y reduce la varianza de la velocidad reportada. Para captura en carretera esto produce una señal de velocidad más limpia, que es la feature principal del pipeline.</p>
       </div>
 
       <h3>¿Qué cambia con el modo Automotive?</h3>
