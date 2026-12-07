@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Configuración del GNSS · Documentación</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="brand"><a href="../index.html" style="color:inherit;text-decoration:none;">Documentación</a></div>
+    <div class="brand-sub">Sistema de adquisición vehicular</div>
+    <nav>
+      <h4>Primeros pasos</h4>
+      <ul>
+        <li><a href="inicio_rapido.html">Guía de inicio rápido</a></li>
+      </ul>
+      <h4>Configuración del sistema</h4>
+      <ul>
+        <li><a href="conexion_wifi.html">Conexión WiFi y SSH</a></li>
+        <li><a href="sincronizacion_drive.html">Sincronización con Google Drive</a></li>
+        <li><a href="rtc_sincronizacion.html">RTC y sincronización horaria</a></li>
+        <li><a href="referencia_configuracion.html">Referencia de configuración</a></li>
+      </ul>
+      <h4>Sensores y adquisición</h4>
+      <ul>
+        <li><a href="frecuencias_muestreo.html">Frecuencias de muestreo</a></li>
+        <li><a href="configuracion_gnss.html" class="active">Configuración del GNSS</a></li>
+      </ul>
+      <h4>Análisis de datos</h4>
+      <ul>
+        <li><a href="entorno_analisis.html">Entorno de análisis (conda + Docker)</a></li>
+        <li><a href="descarga_sesiones.html">Descarga de sesiones</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="content">
+
+    <header class="page-header">
+      <p class="kicker">Sensores y adquisición</p>
+      <h1>Configuración del GNSS</h1>
+      <p class="lede">Cómo verificar que el receptor NEO-M9N está correctamente configurado, qué esperar en los archivos CSV y cómo interpretar las señales de un receptor que no funciona como se espera.</p>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Parámetros de operación</h2>
+      <p>El receptor se comunica con la Raspberry Pi 5 a través del puerto UART (<code>/dev/ttyAMA0</code>) a una velocidad de 38 400 baudios. La configuración activa se define en <code>config.json</code> y se aplica al arrancar el servicio.</p>
+
+      <table>
+        <tr><th>Parámetro</th><th>Valor</th><th>Descripción</th></tr>
+        <tr>
+          <td><code>gnss_mode</code></td>
+          <td><strong>4</strong></td>
+          <td>Modo Automotive — optimizado para vehículos terrestres a alta velocidad</td>
+        </tr>
+        <tr>
+          <td><code>gnss_rate_hz</code></td>
+          <td><strong>5</strong></td>
+          <td>Frecuencia de posicionamiento: una nueva solución cada 200 ms</td>
+        </tr>
+        <tr>
+          <td>Interfaz</td>
+          <td><code>/dev/ttyAMA0</code></td>
+          <td>UART0 de la RPi 5, configurado como puerto serie exclusivo</td>
+        </tr>
+        <tr>
+          <td>Velocidad</td>
+          <td>38 400 baud</td>
+          <td>Velocidad estándar para el NEO-M9N a 5 Hz con mensajes NMEA activos</td>
+        </tr>
+      </table>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Modo de navegación: Automotive</h2>
+      <p>El NEO-M9N soporta varios modos de navegación dinámicos, cada uno optimizado para un tipo de movimiento distinto. El modo <strong>Automotive (4)</strong> es el que mejor se adapta a las condiciones de la CF-190 Oaxaca–Puebla.</p>
+
+      <table>
+        <tr><th>Modo</th><th>Valor</th><th>Velocidad máxima</th><th>Uso típico</th></tr>
+        <tr><td>Portable</td><td>0</td><td>sin límite</td><td>Uso general, configuración por defecto de fábrica</td></tr>
+        <tr><td>Stationary</td><td>2</td><td>0 km/h</td><td>Estación fija, alta precisión estática</td></tr>
+        <tr><td>Pedestrian</td><td>3</td><td>30 km/h</td><td>Movimiento lento a pie</td></tr>
+        <tr><td><strong>Automotive</strong></td><td><strong>4</strong></td><td><strong>100 km/h</strong></td><td><strong>Vehículos terrestres en carretera ✓</strong></td></tr>
+        <tr><td>Sea</td><td>5</td><td>125 km/h</td><td>Embarcaciones</td></tr>
+        <tr><td>Airborne 1G</td><td>6</td><td>500 km/h</td><td>Aeronaves de baja dinámica</td></tr>
+      </table>
+
+      <div class="callout callout-warn">
+        <span class="tag">velocidad máxima</span>
+        <p style="margin-bottom:0;">El modo Automotive tiene un límite de <strong>100 km/h</strong>. Las furgonetas LCV en la CF-190 operan habitualmente entre 60 y 90 km/h en segmentos de alta velocidad — dentro del rango. Si se detecta velocidad reportada en 0 de forma persistente mientras el vehículo se mueve, verificar que el modo no haya sido reiniciado a Portable por una pérdida de energía.</p>
+      </div>
+
+      <h3>¿Qué cambia con el modo Automotive?</h3>
+      <p>El modo afecta al filtro interno del receptor que suaviza las soluciones de posición y descarta dinámicas inconsistentes. En modo Automotive, el receptor:</p>
+      <ul style="padding-left:1.4em;line-height:1.9;">
+        <li>Acepta aceleraciones y cambios de rumbo típicos de un vehículo a alta velocidad.</li>
+        <li>Aplica mayor presión a la consistencia cinemática: posiciones que implican velocidades físicamente imposibles para un vehículo se rechazan.</li>
+        <li>Prioriza la continuidad de la solución sobre la precisión puntual, lo que reduce la varianza en la velocidad reportada.</li>
+      </ul>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Mensajes NMEA activos</h2>
+      <p>El sistema configura el receptor para emitir únicamente los mensajes NMEA necesarios. Deshabilitar los mensajes innecesarios reduce la carga en el UART y minimiza el riesgo de pérdida de tramas a 5 Hz.</p>
+
+      <table>
+        <tr><th>Mensaje</th><th>Estado</th><th>Contenido</th></tr>
+        <tr>
+          <td><code>$GNRMC</code></td>
+          <td>✓ activo</td>
+          <td>Posición, velocidad, rumbo, fecha y hora UTC — trama principal</td>
+        </tr>
+        <tr>
+          <td><code>$GNGGA</code></td>
+          <td>✓ activo</td>
+          <td>Posición, altitud, número de satélites, HDOP, calidad del fix</td>
+        </tr>
+        <tr>
+          <td><code>$GNVTG</code></td>
+          <td>✓ activo</td>
+          <td>Velocidad sobre el suelo (km/h y nudos) y rumbo magnético/verdadero</td>
+        </tr>
+        <tr>
+          <td><code>$GNGLL</code></td>
+          <td>— desactivado</td>
+          <td>Posición geográfica redundante (ya incluida en RMC)</td>
+        </tr>
+        <tr>
+          <td><code>$GPGSV</code> / <code>$GLGSV</code></td>
+          <td>— desactivado</td>
+          <td>Satélites en vista — útil para diagnóstico pero pesado en el UART</td>
+        </tr>
+      </table>
+
+      <div class="callout">
+        <span class="tag">campos registrados en CSV</span>
+        <p>El proceso de adquisición extrae de estas tramas los campos que se escriben en el CSV de GNSS:</p>
+        <table style="margin-top:0.6em;">
+          <tr><th>Columna CSV</th><th>Fuente NMEA</th><th>Descripción</th></tr>
+          <tr><td><code>timestamp_sys</code></td><td>reloj RPi</td><td>Marca de tiempo del sistema en nanosegundos</td></tr>
+          <tr><td><code>timestamp_gnss</code></td><td>RMC / GGA</td><td>Hora UTC del receptor (HHMMSS.ss)</td></tr>
+          <tr><td><code>lat</code></td><td>RMC / GGA</td><td>Latitud decimal (grados)</td></tr>
+          <tr><td><code>lon</code></td><td>RMC / GGA</td><td>Longitud decimal (grados)</td></tr>
+          <tr><td><code>speed_kmh</code></td><td>VTG / RMC</td><td>Velocidad sobre el suelo en km/h</td></tr>
+          <tr><td><code>course</code></td><td>VTG / RMC</td><td>Rumbo verdadero en grados (0–360)</td></tr>
+          <tr><td><code>fix_quality</code></td><td>GGA</td><td>Calidad del fix (0=sin fix, 1=GPS, 2=DGPS)</td></tr>
+          <tr><td><code>num_satellites</code></td><td>GGA</td><td>Número de satélites en uso</td></tr>
+          <tr><td><code>hdop</code></td><td>GGA</td><td>Dilución horizontal de precisión</td></tr>
+          <tr><td><code>altitude_m</code></td><td>GGA</td><td>Altitud sobre el nivel del mar en metros</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Tiempo de primer fix (TTFF)</h2>
+      <p>Después de un encendido en frío, el receptor necesita tiempo para adquirir satélites y producir una primera solución de posición válida. Durante este período, las tramas NMEA incluyen campos vacíos o con calidad de fix 0.</p>
+
+      <div class="example">
+        <h3>Tiempos típicos de adquisición</h3>
+        <table>
+          <tr><th>Condición</th><th>TTFF típico</th><th>Notas</th></tr>
+          <tr><td>Cold start (primera vez o tras 72h sin energía)</td><td>1 – 3 min</td><td>Requiere descarga de almanaque completo</td></tr>
+          <tr><td>Warm start (encendido del día, almanaque vigente)</td><td>20 – 45 s</td><td>El almanaque guardado en flash acelera la adquisición</td></tr>
+          <tr><td>Hot start (menos de 2h de apagado)</td><td>2 – 10 s</td><td>El receptor recuerda la órbita aproximada de los satélites</td></tr>
+        </table>
+      </div>
+
+      <div class="callout callout-warn">
+        <span class="tag">inicio de sesión</span>
+        <p style="margin-bottom:0;">La sesión de captura no debe iniciarse inmediatamente al encender el sistema. Se recomienda esperar a que el indicador LED de GNSS parpadee a ritmo regular — señal de fix adquirido — antes de presionar el botón de inicio. Los primeros minutos del CSV tendrán <code>fix_quality = 0</code> y coordenadas vacías si se inicia antes del fix.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Verificación de la configuración activa</h2>
+      <p>Después de una sesión de campo, se puede verificar que el receptor operó correctamente revisando el CSV con Python. Los siguientes indicadores confirman que la configuración fue aplicada.</p>
+
+      <h3>Verificar modo Automotive y frecuencia</h3>
+      <div class="code-block">
+        <div class="code-label">python — verificación de calidad del fix</div>
+        <pre><code><span class="kw">import</span> pandas <span class="kw">as</span> pd
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+
+gnss = pd.read_csv(<span class="st">"gnss_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>)
+
+<span class="cm"># Porcentaje de muestras con fix válido</span>
+fix_pct = (gnss[<span class="st">'fix_quality'</span>] &gt; 0).mean() * 100
+<span class="kw">print</span>(<span class="st">f"Fix válido: {fix_pct:.1f}% de las muestras"</span>)
+
+<span class="cm"># Velocidad máxima registrada</span>
+<span class="kw">print</span>(<span class="st">f"Velocidad máx: {gnss['speed_kmh'].max():.1f} km/h"</span>)
+
+<span class="cm"># Intervalo promedio entre muestras (esperado: ~200 ms)</span>
+dt = gnss[<span class="st">'timestamp_sys'</span>].diff().dropna() / <span class="nb">1e6</span>  <span class="cm"># a ms</span>
+<span class="kw">print</span>(<span class="st">f"Intervalo promedio: {dt.mean():.1f} ms ± {dt.std():.1f} ms"</span>)
+<span class="kw">print</span>(<span class="st">f"Intervalo máximo:   {dt.max():.1f} ms (huecos &gt;500ms indican pérdida de fix)"</span>)</code></pre>
+      </div>
+
+      <h3>Detectar segmentos sin fix</h3>
+      <div class="code-block">
+        <div class="code-label">python — localizar pérdidas de señal</div>
+        <pre><code><span class="cm"># Identificar segmentos donde se perdió el fix</span>
+sin_fix = gnss[gnss[<span class="st">'fix_quality'</span>] == 0].copy()
+
+<span class="kw">if</span> len(sin_fix) == 0:
+    <span class="kw">print</span>(<span class="st">"✓ Sin pérdidas de fix durante la sesión"</span>)
+<span class="kw">else</span>:
+    <span class="cm"># Agrupar en episodios consecutivos</span>
+    sin_fix[<span class="st">'grupo'</span>] = (sin_fix.index.to_series().diff() != 1).cumsum()
+    episodios = sin_fix.groupby(<span class="st">'grupo'</span>).agg(
+        inicio=(<span class="st">'timestamp_gnss'</span>, <span class="st">'first'</span>),
+        fin=(<span class="st">'timestamp_gnss'</span>, <span class="st">'last'</span>),
+        muestras=(<span class="st">'fix_quality'</span>, <span class="st">'count'</span>)
+    )
+    <span class="kw">print</span>(<span class="st">f"Episodios sin fix: {len(episodios)}"</span>)
+    <span class="kw">print</span>(episodios)</code></pre>
+      </div>
+
+      <div class="example">
+        <h3>Causas frecuentes de pérdida de fix en la CF-190</h3>
+        <table>
+          <tr><th>Tramo</th><th>Causa</th><th>Duración típica</th></tr>
+          <tr><td>Túneles (km 142–145 aprox.)</td><td>Obstrucción total del cielo</td><td>30 – 90 s</td></tr>
+          <tr><td>Cañadas profundas</td><td>Máscara de elevación alta (&gt;30°)</td><td>5 – 30 s</td></tr>
+          <tr><td>Zonas urbanas con edificios altos</td><td>Multitrayectoria y obstrucción parcial</td><td>10 – 60 s</td></tr>
+        </table>
+      </div>
+
+      <div class="callout">
+        <span class="tag">impacto en el pipeline</span>
+        <p style="margin-bottom:0;">Las muestras del CSV fusionado con <code>fix_quality = 0</code> tienen coordenadas NaN. En el preprocesamiento, el filtro de velocidad mínima (&gt;50 km/h) usa <code>speed_kmh</code> del GNSS — si la velocidad también es NaN durante la pérdida de fix, esas filas quedan excluidas naturalmente del análisis. No se requiere imputación.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Señales de mal funcionamiento</h2>
+      <p>Los siguientes síntomas en el CSV indican que el receptor no está operando con la configuración esperada.</p>
+
+      <table>
+        <tr><th>Síntoma</th><th>Diagnóstico probable</th><th>Acción</th></tr>
+        <tr>
+          <td>Velocidad siempre 0, incluso en marcha</td>
+          <td>Modo estático (Stationary) activo por error</td>
+          <td>Verificar <code>gnss_mode</code> en <code>config.json</code> y reiniciar el servicio</td>
+        </tr>
+        <tr>
+          <td>Intervalo entre muestras de 1 000 ms en lugar de 200 ms</td>
+          <td>Frecuencia a 1 Hz (valor por defecto de fábrica)</td>
+          <td>El servicio no aplicó la configuración — revisar los logs con <code>journalctl -u adquisicion</code></td>
+        </tr>
+        <tr>
+          <td>CSV de GNSS vacío o con 0 filas</td>
+          <td>Puerto UART no disponible o bloqueado por otro proceso</td>
+          <td>Verificar que <code>/dev/ttyAMA0</code> no esté en uso con <code>lsof /dev/ttyAMA0</code></td>
+        </tr>
+        <tr>
+          <td>Coordenadas congeladas (misma posición repetida &gt;30 s)</td>
+          <td>Fix perdido con último valor propagado incorrectamente</td>
+          <td>Revisar <code>fix_quality</code> — si es 0, es pérdida real de señal</td>
+        </tr>
+        <tr>
+          <td>HDOP &gt; 5 de forma persistente</td>
+          <td>Geometría pobre de satélites o antena obstruida</td>
+          <td>Verificar montaje de la antena — debe tener visión del hemisferio superior</td>
+        </tr>
+      </table>
+    </section>
+
+    <footer class="page-footer">
+      Documentación del sistema de adquisición de datos vehiculares — Universidad Tecnológica de la Mixteca.
+    </footer>
+
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frecuencias de muestreo · Documentación</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="brand"><a href="../index.html" style="color:inherit;text-decoration:none;">Documentación</a></div>
+    <div class="brand-sub">Sistema de adquisición vehicular</div>
+    <nav>
+      <h4>Primeros pasos</h4>
+      <ul>
+        <li><a href="inicio_rapido.html">Guía de inicio rápido</a></li>
+      </ul>
+      <h4>Configuración del sistema</h4>
+      <ul>
+        <li><a href="conexion_wifi.html">Conexión WiFi y SSH</a></li>
+        <li><a href="sincronizacion_drive.html">Sincronización con Google Drive</a></li>
+        <li><a href="rtc_sincronizacion.html">RTC y sincronización horaria</a></li>
+        <li><a href="referencia_configuracion.html">Referencia de configuración</a></li>
+      </ul>
+      <h4>Sensores y adquisición</h4>
+      <ul>
+        <li><a href="frecuencias_muestreo.html" class="active">Frecuencias de muestreo</a></li>
+        <li><a href="configuracion_gnss.html">Configuración del GNSS</a></li>
+      </ul>
+      <h4>Análisis de datos</h4>
+      <ul>
+        <li><a href="entorno_analisis.html">Entorno de análisis (conda + Docker)</a></li>
+        <li><a href="descarga_sesiones.html">Descarga de sesiones</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="content">
+
+    <header class="page-header">
+      <p class="kicker">Sensores y adquisición</p>
+      <h1>Frecuencias de muestreo</h1>
+      <p class="lede">Qué producen las frecuencias configuradas en términos de datos reales: volumen de archivos, resolución temporal de eventos y relación entre los tres sensores.</p>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Resumen de la configuración activa</h2>
+      <p>El sistema opera con tres procesos independientes, cada uno con su propia frecuencia de muestreo. Esta asimetría es intencional: el IMU captura los eventos de riesgo con alta resolución temporal, mientras que el GNSS y el barométrico proveen contexto geográfico y altimétrico a frecuencias menores.</p>
+
+      <table>
+        <tr><th>Sensor</th><th>Archivo CSV</th><th>Frecuencia</th><th>Muestras/minuto</th><th>Intervalo entre muestras</th></tr>
+        <tr>
+          <td>IMU — BMI270</td>
+          <td><code>imu_YYYYMMDD_HHMMSS.csv</code></td>
+          <td><strong>100 Hz</strong></td>
+          <td>6 000</td>
+          <td>10 ms</td>
+        </tr>
+        <tr>
+          <td>GNSS — NEO-M9N</td>
+          <td><code>gnss_YYYYMMDD_HHMMSS.csv</code></td>
+          <td><strong>5 Hz</strong></td>
+          <td>300</td>
+          <td>200 ms</td>
+        </tr>
+        <tr>
+          <td>Barométrico — BMP280</td>
+          <td><code>baro_YYYYMMDD_HHMMSS.csv</code></td>
+          <td><strong>5 Hz</strong></td>
+          <td>300</td>
+          <td>200 ms</td>
+        </tr>
+      </table>
+
+      <div class="callout callout-ok">
+        <span class="tag">verificación rápida</span>
+        <p style="margin-bottom:0;">En una sesión de 60 minutos se esperan aproximadamente <strong>360 000 filas IMU</strong>, <strong>18 000 filas GNSS</strong> y <strong>18 000 filas barométrico</strong>. Desviaciones mayores al 5% indican pérdida de muestras — revisar la sección de diagnóstico al final de esta página.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>IMU — 100 Hz</h2>
+      <p>El IMU es el sensor primario del sistema. Su alta frecuencia de muestreo permite capturar la firma temporal de los eventos de riesgo: un bache, una frenada brusca o una curva agresiva se manifiestan como patrones de aceleración con una duración característica.</p>
+
+      <h3>Resolución temporal</h3>
+      <p>Con 100 Hz, cada muestra representa 10 ms de tiempo real. Esto significa que un evento de 100 ms de duración — una frenada brusca, por ejemplo — queda representado por <strong>10 muestras consecutivas</strong> en el CSV.</p>
+
+      <div class="example">
+        <h3>Duración típica de eventos en carretera</h3>
+        <table>
+          <tr><th>Evento</th><th>Duración típica</th><th>Muestras a 100 Hz</th></tr>
+          <tr><td>Impacto por bache</td><td>50 – 150 ms</td><td>5 – 15 muestras</td></tr>
+          <tr><td>Frenada de emergencia</td><td>500 ms – 3 s</td><td>50 – 300 muestras</td></tr>
+          <tr><td>Curva agresiva</td><td>2 – 8 s</td><td>200 – 800 muestras</td></tr>
+          <tr><td>Aceleración brusca</td><td>1 – 4 s</td><td>100 – 400 muestras</td></tr>
+        </table>
+      </div>
+
+      <h3>Volumen de datos</h3>
+      <p>El archivo IMU es siempre el más grande de la sesión. Cada fila contiene marca de tiempo, tres ejes de aceleración y tres ejes de velocidad angular — siete columnas en total.</p>
+
+      <div class="example">
+        <h3>Tamaño esperado del archivo IMU</h3>
+        <table>
+          <tr><th>Duración de sesión</th><th>Filas (100 Hz)</th><th>Tamaño aproximado</th></tr>
+          <tr><td>30 minutos</td><td>180 000</td><td>~25 MB</td></tr>
+          <tr><td><strong>60 minutos</strong></td><td><strong>360 000</strong></td><td><strong>~50 MB</strong></td></tr>
+          <tr><td>90 minutos</td><td>540 000</td><td>~75 MB</td></tr>
+          <tr><td>2 horas</td><td>720 000</td><td>~100 MB</td></tr>
+        </table>
+      </div>
+
+      <div class="callout">
+        <span class="tag">buffer en RAM</span>
+        <p style="margin-bottom:0;">El proceso IMU acumula muestras en memoria durante aproximadamente 60 segundos antes de escribir al CSV. Esto reduce la fragmentación del archivo pero implica que un apagado abrupto puede perder hasta 60 segundos de datos al final de la sesión. Un apagado correcto — soltando el interruptor — cierra el buffer antes de terminar.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>GNSS — 5 Hz</h2>
+      <p>El GNSS proporciona posición geográfica, velocidad sobre el suelo y rumbo. A 5 Hz, el receptor calcula una nueva posición cada 200 ms. Este intervalo es suficiente para georreferenciar eventos de conducción en carretera con precisión útil.</p>
+
+      <h3>Resolución espacial</h3>
+      <p>La resolución espacial depende de la velocidad del vehículo: a mayor velocidad, mayor distancia entre posiciones consecutivas.</p>
+
+      <div class="example">
+        <h3>Distancia entre posiciones consecutivas a 5 Hz</h3>
+        <table>
+          <tr><th>Velocidad</th><th>Distancia entre posiciones</th></tr>
+          <tr><td>50 km/h</td><td>2.8 metros</td></tr>
+          <tr><td>80 km/h</td><td>4.4 metros</td></tr>
+          <tr><td>100 km/h</td><td>5.6 metros</td></tr>
+          <tr><td>120 km/h</td><td>6.7 metros</td></tr>
+        </table>
+      </div>
+
+      <div class="callout">
+        <span class="tag">georeferenciación de eventos</span>
+        <p style="margin-bottom:0;">Un bache en la CF-190 a 80 km/h queda ubicado con una incertidumbre de posición de aproximadamente 4 metros — suficiente para identificar el punto kilométrico del evento, pero no para hacer mapeo de precisión centimétrica.</p>
+      </div>
+
+      <h3>Relación con el IMU en la fusión de datos</h3>
+      <p>En el pipeline de análisis, el IMU actúa como eje temporal principal. Por cada posición GNSS (200 ms), existen 20 muestras IMU (a 100 Hz). La fusión asigna a cada muestra IMU la posición GNSS más reciente disponible — no posterior — mediante <code>merge_asof(direction="backward")</code>.</p>
+
+      <div class="example">
+        <h3>Ejemplo de alineación temporal</h3>
+        <table>
+          <tr><th>Tiempo (ms)</th><th>IMU</th><th>GNSS</th><th>Posición asignada al IMU</th></tr>
+          <tr><td>0</td><td>muestra 1</td><td>posición A</td><td>posición A</td></tr>
+          <tr><td>10</td><td>muestra 2</td><td>—</td><td>posición A</td></tr>
+          <tr><td>20</td><td>muestra 3</td><td>—</td><td>posición A</td></tr>
+          <tr><td>…</td><td>…</td><td>—</td><td>posición A</td></tr>
+          <tr><td>190</td><td>muestra 20</td><td>—</td><td>posición A</td></tr>
+          <tr><td>200</td><td>muestra 21</td><td>posición B</td><td>posición B</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Barométrico — 5 Hz</h2>
+      <p>El BMP280 mide la presión atmosférica cada 200 ms. Los cambios de altitud en carretera son graduales — una rampa pronunciada produce variaciones de presión durante varios segundos — por lo que 5 Hz es más que suficiente para capturarlos sin perder información.</p>
+
+      <p>En la fusión de datos, el barométrico se alinea al IMU de la misma forma que el GNSS: cada muestra IMU recibe el valor de presión más reciente disponible.</p>
+
+      <div class="callout">
+        <span class="tag">gradiente de presión como feature</span>
+        <p style="margin-bottom:0;">En el preprocesamiento se calcula el gradiente de presión (<code>grad_presion</code>) como la variación de presión entre muestras consecutivas. Este valor permite distinguir segmentos en subida, bajada o terreno plano — información útil para contextualizar variaciones de aceleración longitudinal que no corresponden a eventos de riesgo sino a la geometría de la carretera.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Diagnóstico de pérdida de muestras</h2>
+      <p>En condiciones normales, el número de filas en cada CSV debe ser proporcional a la duración de la sesión. Si la diferencia es significativa, puede indicar un problema en la adquisición.</p>
+
+      <h3>Cómo verificar</h3>
+      <div class="code-block">
+        <div class="code-label">python — contar filas de cada CSV</div>
+        <pre><code><span class="kw">import</span> pandas <span class="kw">as</span> pd
+
+imu  = pd.read_csv(<span class="st">"imu_20261101_083000.csv"</span>,  comment=<span class="st">'#'</span>)
+gnss = pd.read_csv(<span class="st">"gnss_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>)
+baro = pd.read_csv(<span class="st">"baro_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>)
+
+duracion_s = (imu[<span class="st">'timestamp_sys'</span>].max() -
+              imu[<span class="st">'timestamp_sys'</span>].min()) / <span class="nb">1e9</span>
+
+<span class="kw">print</span>(<span class="st">f"Duración: {duracion_s/60:.1f} min"</span>)
+<span class="kw">print</span>(<span class="st">f"IMU:  {len(imu):>7,} filas — esperadas: {duracion_s*100:>7,.0f}"</span>)
+<span class="kw">print</span>(<span class="st">f"GNSS: {len(gnss):>7,} filas — esperadas: {duracion_s*5:>7,.0f}"</span>)
+<span class="kw">print</span>(<span class="st">f"Baro: {len(baro):>7,} filas — esperadas: {duracion_s*5:>7,.0f}"</span>)</code></pre>
+      </div>
+
+      <div class="example">
+        <h3>Causas frecuentes de pérdida de muestras</h3>
+        <table>
+          <tr><th>Síntoma</th><th>Causa probable</th></tr>
+          <tr><td>IMU con 10–20% menos filas de lo esperado</td><td>Contención de CPU — otro proceso compitiendo por recursos</td></tr>
+          <tr><td>GNSS con muchos menos filas que IMU/5</td><td>Pérdida de fix GNSS por obstrucción del cielo (túneles, barrancos)</td></tr>
+          <tr><td>Baro con muchas menos filas que GNSS</td><td>Error de comunicación I²C — revisar conexión física del M5Stack</td></tr>
+          <tr><td>Sesión muy corta sin datos GNSS</td><td>Fix no adquirido — el receptor necesita 1-3 min al aire libre para el primer fix</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Documentación del sistema de adquisición de datos vehiculares — Universidad Tecnológica de la Mixteca.
+    </footer>
+
+  </main>
+</div>
+</body>
+</html>
