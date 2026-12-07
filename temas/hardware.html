@@ -109,9 +109,9 @@
         <tr><th>Especificación</th><th>Valor</th></tr>
         <tr><td>Modelo</td><td>Raspberry Pi 5 Model B Rev 1.0</td></tr>
         <tr><td>Sistema operativo</td><td>Debian GNU/Linux 13 (trixie)</td></tr>
-        <tr><td>Modo de operación</td><td>Consola — sin interfaz gráfica</td></tr>
+        <tr><td>Modo de operación</td><td>Consola, sin interfaz gráfica</td></tr>
         <tr><td>Versión de Python</td><td>3.11 (ambiente virtual)</td></tr>
-        <tr><td>Almacenamiento</td><td>microSD — datos CSV de sesión</td></tr>
+        <tr><td>Almacenamiento</td><td>microSD para datos CSV de sesión</td></tr>
         <tr><td>Acceso remoto</td><td>SSH sobre WiFi (modo configuración)</td></tr>
       </table>
 
@@ -121,7 +121,7 @@
       </div>
 
       <h3>Sistema operativo fijo</h3>
-      <p>El proyecto está validado y documentado sobre <strong>Debian GNU/Linux 13 (trixie)</strong>. Esta versión debe respetarse en cualquier reinstalación o imagen nueva. Actualizar a una versión posterior del SO puede alterar el driver del bus I²C, los overlays de UART en <code>/boot/firmware/config.txt</code>, o el comportamiento de <code>lgpio</code> para el control GPIO — todo lo cual rompería la adquisición sin un mensaje de error obvio.</p>
+      <p>El proyecto está validado y documentado sobre <strong>Debian GNU/Linux 13 (trixie)</strong>. Esta versión debe respetarse en cualquier reinstalación o imagen nueva. Actualizar a una versión posterior del SO puede alterar el driver del bus I²C, los overlays de UART en <code>/boot/firmware/config.txt</code>, o el comportamiento de <code>lgpio</code> para el control GPIO, todo lo cual rompería la adquisición sin un mensaje de error obvio.</p>
 
       <div class="callout callout-warn">
         <span class="tag">no actualizar el SO</span>
@@ -154,7 +154,7 @@
         <tr><td>Bus</td><td>I²C bus 1, dirección <code>0x76</code></td></tr>
         <tr><td>Frecuencia de muestreo</td><td>5 Hz</td></tr>
         <tr><td>Variable registrada</td><td>presión atmosférica (hPa)</td></tr>
-        <tr><td>Feature derivado</td><td><code>grad_presion</code> — gradiente entre muestras</td></tr>
+        <tr><td>Feature derivado</td><td><code>grad_presion</code>, gradiente entre muestras</td></tr>
       </table>
 
       <h3>Receptor GNSS — u-blox NEO-M9N-00B</h3>
@@ -221,7 +221,7 @@
 
       <div class="callout">
         <span class="tag">lógica de pull-up</span>
-        <p style="margin-bottom:0;">Ambas entradas GPIO están configuradas con resistencia de pull-up interna (<code>SET_PULL_UP</code> en lgpio). En reposo — sin palanca conectada — ambas leen HIGH. El interruptor activa cada modo llevando la terminal correspondiente a GND (LOW). Un cable desconectado equivale al modo CONFIGURACIÓN, que es el estado más seguro: espera SSH sin escribir datos.</p>
+        <p style="margin-bottom:0;">Ambas entradas GPIO están configuradas con resistencia de pull-up interna (<code>SET_PULL_UP</code> en lgpio). En reposo, sin palanca conectada, ambas leen HIGH. El interruptor activa cada modo llevando la terminal correspondiente a GND (LOW). Un cable desconectado equivale al modo CONFIGURACIÓN, que es el estado más seguro, ya que espera SSH sin escribir datos.</p>
       </div>
     </section>
 
@@ -243,9 +243,11 @@
       </div>
 
       <div class="callout">
-        <span class="tag">versatilidad del sistema</span>
-        <p>El sistema de adquisición no está restringido a un único perfil. Los parámetros de <code>config.json</code> permiten adaptar el hardware a otras tareas: captura en vehículos de diferente categoría, distintos rangos de aceleración, o frecuencias de muestreo ajustadas al fenómeno de interés. El M5Stack M135 y la RPi 5 tienen capacidad para múltiples configuraciones de operación.</p>
-        <p style="margin-bottom:0;">Para el presente proyecto — clasificación de eventos de riesgo en LCV en la CF-190 — los valores están fijos en los que se muestran arriba. Cambiarlos produce sesiones con características distintas que no son directamente comparables entre sí, y el pipeline de análisis tendría que revalidarse con los nuevos parámetros.</p>
+        <span class="tag">caso de estudio y generalización</span>
+        <p>El sistema fue desarrollado y validado sobre datos capturados en la <strong>Carretera Federal 190 (Oaxaca–Puebla)</strong>, seleccionada como caso de estudio por su accidentalidad documentada y por ser la ruta operativa de las unidades estudiadas. Es una carretera con geometría exigente, curvas pronunciadas y gradientes significativos de altitud, lo que la hace representativa para la detección de eventos de riesgo. A lo largo de la ruta también se presentan variaciones en la condición del pavimento: tramos bien conservados alternados con zonas deterioradas, baches y parches, que generan una vibración de fondo característica en el IMU que el clasificador debe distinguir de los eventos de conducción.</p>
+        <p>El sistema no tiene limitantes técnicas que lo restrinjan a esa ruta. Las features del clasificador son inerciales y cinemáticas, aceleraciones, velocidad angular y velocidad sobre el suelo, independientes de la geografía. Los datos GNSS cumplen una función adicional de geolocalización: permiten mapear los eventos detectados sobre la carretera, lo cual es un entregable independiente del clasificador.</p>
+        <p>El pipeline admite además una capa de reglas deterministas configurable por el operador de transporte, como un límite de velocidad operativo por encima del cual cualquier segmento se marca como riesgo, independientemente de las señales inerciales. Esta capa se define en la configuración del análisis, separada de la configuración del hardware.</p>
+        <p style="margin-bottom:0;">La generalización a otras rutas o categorías vehiculares es técnicamente viable y requeriría datos adicionales para reentrenamiento y validación, lo cual queda como línea de trabajo futuro.</p>
       </div>
     </section>
 
