@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hardware del sistema · Documentación</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="brand"><a href="../index.html" style="color:inherit;text-decoration:none;">Documentación</a></div>
+    <div class="brand-sub">Sistema de adquisición vehicular</div>
+    <nav>
+      <h4>Primeros pasos</h4>
+      <ul>
+        <li><a href="inicio_rapido.html">Guía de inicio rápido</a></li>
+      </ul>
+      <h4>Hardware del sistema</h4>
+      <ul>
+        <li><a href="hardware.html" class="active">Descripción del hardware</a></li>
+        <li><a href="imagen_sistema.html">Imagen del sistema operativo</a></li>
+      </ul>
+      <h4>Configuración del sistema</h4>
+      <ul>
+        <li><a href="conexion_wifi.html">Conexión WiFi y SSH</a></li>
+        <li><a href="sincronizacion_drive.html">Sincronización con Google Drive</a></li>
+        <li><a href="rtc_sincronizacion.html">RTC y sincronización horaria</a></li>
+        <li><a href="referencia_configuracion.html">Referencia de configuración</a></li>
+      </ul>
+      <h4>Sensores y adquisición</h4>
+      <ul>
+        <li><a href="frecuencias_muestreo.html">Frecuencias de muestreo</a></li>
+        <li><a href="configuracion_gnss.html">Configuración del GNSS</a></li>
+      </ul>
+      <h4>Análisis de datos</h4>
+      <ul>
+        <li><a href="entorno_analisis.html">Entorno de análisis (conda + Docker)</a></li>
+        <li><a href="descarga_sesiones.html">Descarga de sesiones</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="content">
+
+    <header class="page-header">
+      <p class="kicker">Hardware del sistema</p>
+      <h1>Descripción del hardware</h1>
+      <p class="lede">Especificación completa del sistema de adquisición vehicular: unidad de cómputo, módulo de sensores, controles físicos y versión fija del sistema operativo.</p>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Resumen del sistema</h2>
+      <p>El sistema combina una Raspberry Pi 5 como unidad de cómputo con un módulo M5Stack M135 que integra los tres sensores del proyecto. La comunicación entre la RPi y el módulo utiliza dos buses independientes: I²C para el IMU y el barométrico, UART para el receptor GNSS.</p>
+
+      <table>
+        <tr><th>Componente</th><th>Modelo</th><th>Interfaz</th></tr>
+        <tr>
+          <td>Unidad de cómputo</td>
+          <td>Raspberry Pi 5 Model B Rev 1.0</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>Módulo de sensores</td>
+          <td>M5Stack M135</td>
+          <td>I²C bus 1 + UART</td>
+        </tr>
+        <tr>
+          <td>IMU (acelerómetro + giróscopo)</td>
+          <td>Bosch BMI270</td>
+          <td>I²C bus 1, dirección <code>0x69</code></td>
+        </tr>
+        <tr>
+          <td>Barométrico</td>
+          <td>Bosch BMP280</td>
+          <td>I²C bus 1, dirección <code>0x76</code></td>
+        </tr>
+        <tr>
+          <td>Receptor GNSS</td>
+          <td>u-blox NEO-M9N-00B</td>
+          <td>UART <code>/dev/ttyAMA0</code>, 38 400 baud</td>
+        </tr>
+        <tr>
+          <td>Antena GNSS</td>
+          <td>Antena activa GPS/BeiDou</td>
+          <td>Conector U.FL en el M5Stack M135</td>
+        </tr>
+        <tr>
+          <td>Reloj de tiempo real</td>
+          <td>RTC integrado RPi 5 + batería coin cell</td>
+          <td>Interno (I²C bus 0)</td>
+        </tr>
+      </table>
+
+      <div class="callout callout-warn">
+        <span class="tag">magnetómetro excluido</span>
+        <p style="margin-bottom:0;">El módulo M5Stack M135 integra también un magnetómetro Bosch BMM150, pero este no forma parte del sistema de adquisición. El BMM150 está conectado al bus auxiliar interno del BMI270 y no es accesible directamente desde el bus I²C principal de la RPi. Los cambios de dirección se capturan con el giróscopo del BMI270, que ofrece mayor precisión para las maniobras de alto dinamismo en carretera.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Raspberry Pi 5 Model B</h2>
+      <p>La Raspberry Pi 5 actúa como unidad central de cómputo, almacenamiento y control. Es el único dispositivo que ejecuta código del proyecto.</p>
+
+      <table>
+        <tr><th>Especificación</th><th>Valor</th></tr>
+        <tr><td>Modelo</td><td>Raspberry Pi 5 Model B Rev 1.0</td></tr>
+        <tr><td>Sistema operativo</td><td>Debian GNU/Linux 13 (trixie)</td></tr>
+        <tr><td>Modo de operación</td><td>Consola — sin interfaz gráfica</td></tr>
+        <tr><td>Versión de Python</td><td>3.11 (ambiente virtual)</td></tr>
+        <tr><td>Almacenamiento</td><td>microSD — datos CSV de sesión</td></tr>
+        <tr><td>Acceso remoto</td><td>SSH sobre WiFi (modo configuración)</td></tr>
+      </table>
+
+      <div class="callout">
+        <span class="tag">por qué modo consola</span>
+        <p style="margin-bottom:0;">La ausencia de interfaz gráfica es una decisión de diseño, no una limitación. Eliminar el entorno gráfico libera memoria RAM y ciclos de CPU, maximizando la disponibilidad del procesador para los tres procesos de adquisición que corren en paralelo a 100 Hz, 5 Hz y 5 Hz. La interacción con el sistema se realiza exclusivamente por SSH para configuración y por los controles físicos GPIO para operación en campo.</p>
+      </div>
+
+      <h3>Sistema operativo fijo</h3>
+      <p>El proyecto está validado y documentado sobre <strong>Debian GNU/Linux 13 (trixie)</strong>. Esta versión debe respetarse en cualquier reinstalación o imagen nueva. Actualizar a una versión posterior del SO puede alterar el driver del bus I²C, los overlays de UART en <code>/boot/firmware/config.txt</code>, o el comportamiento de <code>lgpio</code> para el control GPIO — todo lo cual rompería la adquisición sin un mensaje de error obvio.</p>
+
+      <div class="callout callout-warn">
+        <span class="tag">no actualizar el SO</span>
+        <p style="margin-bottom:0;">No ejecutar <code>sudo apt dist-upgrade</code> ni <code>sudo rpi-update</code> en un sistema de producción. Las actualizaciones de SO se validan primero en una tarjeta microSD de prueba antes de aplicarlas a la unidad de campo.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>M5Stack M135 — módulo de sensores</h2>
+      <p>El M5Stack M135 es un módulo compacto que integra los tres sensores en una sola PCB. Se conecta a la Raspberry Pi mediante un cable de 4 conductores para I²C (SDA, SCL, 3.3V, GND) y un cable de 2 conductores para UART (TX, RX).</p>
+
+      <h3>IMU — Bosch BMI270</h3>
+      <table>
+        <tr><th>Parámetro</th><th>Valor configurado</th></tr>
+        <tr><td>Bus</td><td>I²C bus 1, dirección <code>0x69</code></td></tr>
+        <tr><td>Frecuencia de muestreo</td><td>100 Hz</td></tr>
+        <tr><td>Rango del acelerómetro</td><td>±8 g (<code>imu_range_g: 8</code>)</td></tr>
+        <tr><td>Ejes registrados</td><td>acc_x, acc_y, acc_z, gyr_x, gyr_y, gyr_z</td></tr>
+      </table>
+
+      <div class="callout">
+        <span class="tag">por qué ±8 g</span>
+        <p style="margin-bottom:0;">El rango de ±8 g captura tanto los eventos de conducción suave (aceleraciones en el orden de ±0.1 g) como los impactos verticales intensos por baches (que pueden superar los ±4 g en LCV de tipo furgón). Un rango de ±4 g saturaría el sensor en impactos severos; un rango de ±16 g reduciría innecesariamente la resolución en los eventos de menor amplitud.</p>
+      </div>
+
+      <h3>Barométrico — Bosch BMP280</h3>
+      <table>
+        <tr><th>Parámetro</th><th>Valor configurado</th></tr>
+        <tr><td>Bus</td><td>I²C bus 1, dirección <code>0x76</code></td></tr>
+        <tr><td>Frecuencia de muestreo</td><td>5 Hz</td></tr>
+        <tr><td>Variable registrada</td><td>presión atmosférica (hPa)</td></tr>
+        <tr><td>Feature derivado</td><td><code>grad_presion</code> — gradiente entre muestras</td></tr>
+      </table>
+
+      <h3>Receptor GNSS — u-blox NEO-M9N-00B</h3>
+      <table>
+        <tr><th>Parámetro</th><th>Valor configurado</th></tr>
+        <tr><td>Puerto serie</td><td><code>/dev/ttyAMA0</code></td></tr>
+        <tr><td>Velocidad</td><td>38 400 baud</td></tr>
+        <tr><td>Frecuencia de posicionamiento</td><td>5 Hz</td></tr>
+        <tr><td>Modo de navegación</td><td>4 — Automotive</td></tr>
+        <tr><td>Mensajes NMEA activos</td><td>GxRMC, GxGGA, GxVTG</td></tr>
+        <tr><td>Configuración persistente</td><td>Guardada en memoria flash del receptor</td></tr>
+      </table>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Controles físicos GPIO</h2>
+      <p>El sistema se opera en campo mediante un interruptor de tres posiciones y un LED indicador, sin necesidad de teclado ni pantalla. Los pines GPIO están configurados en <code>control.py</code>.</p>
+
+      <table>
+        <tr><th>Señal</th><th>GPIO (BCM)</th><th>Pin físico</th><th>Función</th></tr>
+        <tr>
+          <td><code>PIN_SW_A</code></td>
+          <td>GPIO 27</td>
+          <td>Pin 13</td>
+          <td>Terminal izquierda del interruptor</td>
+        </tr>
+        <tr>
+          <td><code>PIN_SW_B</code></td>
+          <td>GPIO 17</td>
+          <td>Pin 11</td>
+          <td>Terminal derecha del interruptor</td>
+        </tr>
+        <tr>
+          <td><code>PIN_LED</code></td>
+          <td>GPIO 22</td>
+          <td>Pin 15</td>
+          <td>LED indicador de estado</td>
+        </tr>
+      </table>
+
+      <h3>Modos de operación</h3>
+      <table>
+        <tr><th>Modo</th><th>GPIO 27</th><th>GPIO 17</th><th>LED</th></tr>
+        <tr>
+          <td><strong>CAPTURA</strong></td>
+          <td>LOW</td>
+          <td>HIGH</td>
+          <td>Parpadeo lento</td>
+        </tr>
+        <tr>
+          <td><strong>SINCRONIZACIÓN</strong></td>
+          <td>HIGH</td>
+          <td>LOW</td>
+          <td>Parpadeo rápido → fijo al completar</td>
+        </tr>
+        <tr>
+          <td><strong>CONFIGURACIÓN</strong></td>
+          <td>HIGH</td>
+          <td>HIGH</td>
+          <td>Fijo — esperando SSH</td>
+        </tr>
+      </table>
+
+      <div class="callout">
+        <span class="tag">lógica de pull-up</span>
+        <p style="margin-bottom:0;">Ambas entradas GPIO están configuradas con resistencia de pull-up interna (<code>SET_PULL_UP</code> en lgpio). En reposo — sin palanca conectada — ambas leen HIGH. El interruptor activa cada modo llevando la terminal correspondiente a GND (LOW). Un cable desconectado equivale al modo CONFIGURACIÓN, que es el estado más seguro: espera SSH sin escribir datos.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Configuración de parámetros — <code>config.json</code></h2>
+      <p>Todos los parámetros de operación de los sensores se definen en <code>config.json</code> en la raíz del repositorio. Este archivo es la fuente de verdad para la configuración activa del sistema.</p>
+
+      <div class="code-block">
+        <div class="code-label">config.json — valores de producción</div>
+        <pre><code>{
+  <span class="st">"gnss_mode"</span>:      <span class="nb">4</span>,
+  <span class="st">"gnss_mode_name"</span>: <span class="st">"Automotive"</span>,
+  <span class="st">"gnss_rate_hz"</span>:   <span class="nb">5</span>,
+  <span class="st">"imu_rate_hz"</span>:    <span class="nb">100</span>,
+  <span class="st">"imu_range_g"</span>:    <span class="nb">8</span>,
+  <span class="st">"baro_rate_hz"</span>:   <span class="nb">5</span>
+}</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <span class="tag">no modificar en campo</span>
+        <p style="margin-bottom:0;">Cambiar <code>gnss_mode</code> o <code>imu_range_g</code> produce datos incompatibles con sesiones anteriores. El pipeline de análisis asume un rango fijo de ±8 g para normalizar las señales del acelerómetro. Cualquier cambio en <code>config.json</code> requiere revalidar el pipeline completo.</p>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Documentación del sistema de adquisición de datos vehiculares — Universidad Tecnológica de la Mixteca.
+    </footer>
+
+  </main>
+</div>
+</body>
+</html>
