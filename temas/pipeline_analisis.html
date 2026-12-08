@@ -40,7 +40,6 @@
         <li><a href="pipeline_dispositivo.html">Pipeline — Dispositivo</a></li>
         <li><a href="pipeline_analisis.html" class="active">Pipeline — Análisis</a></li>
         <li><a href="entorno_analisis.html">Entorno de análisis</a></li>
-        <li><a href="descarga_sesiones.html">Descarga de sesiones</a></li>
       </ul>
     </nav>
   </aside>
@@ -59,26 +58,71 @@
       <h2>Descarga — <code>descargar_datos.py</code></h2>
       <p>Descarga las sesiones desde Google Drive a la PC de análisis. Es el punto de entrada al pipeline de análisis.</p>
 
-      <pre><code># Descargar todas las sesiones pendientes
-python descargar_datos.py
+      <h3>Estructura en Drive</h3>
+      <p>Los archivos se organizan en Google Drive bajo la carpeta del proyecto, agrupados por día de captura. Cada sesión genera tres archivos, uno por sensor:</p>
+      <pre><code>proyecto-gnss/
+├── 20260829/
+│   ├── baro_20260829_002453.csv
+│   ├── gnss_20260829_002453.csv
+│   └── imu_20260829_002453.csv
+├── 20260910/
+│   ├── baro_20260910_190817.csv
+│   ├── gnss_20260910_190817.csv
+│   └── imu_20260910_190817.csv
+└── ...</code></pre>
 
-# Solo un día específico
-python descargar_datos.py --fecha 20261030
+      <div class="callout">
+        <span class="tag">convención de nombres</span>
+        <p style="margin-bottom:0;">El nombre sigue el patrón <code>{sensor}_{YYYYMMDD}_{HHMMSS}.csv</code>. La hora corresponde al momento de inicio de la sesión. El RTC sincroniza con NTP antes de cada sincronización, por lo que este timestamp es confiable como identificador de sesión.</p>
+      </div>
 
-# Listar sesiones disponibles sin descargar
-python descargar_datos.py --listar</code></pre>
+      <h3>Modos de uso</h3>
 
-      <p>El script verifica la integridad de cada archivo por MD5. Si el archivo ya existe localmente con el mismo hash, lo omite sin sobrescribir. Puede ejecutarse repetidamente sin riesgo de duplicar ni corromper datos.</p>
+      <p><strong>Listar sesiones disponibles</strong> — sin descargar nada:</p>
+      <pre><code>python3 descargar_datos.py --listar</code></pre>
+      <pre><code>INFO: Conectado a Google Drive.
+INFO: Modo listado - no se descargará nada
+INFO: 20260829: 11 sesión(es), 33 archivo(s)
+INFO:    Sesión 20260829_002453: baro, gnss, imu
+INFO: 20260910: 3 sesión(es), 9 archivo(s)
+INFO:    Sesión 20260910_190817: baro, gnss, imu</code></pre>
 
-      <p>La estructura local resultante replica la de Drive:</p>
-      <pre><code>datos/
-  20261026/
-    imu_20261026_152022.csv
-    gnss_20261026_152022.csv
-    baro_20261026_152022.csv
-  20261030/
-    imu_20261030_091543.csv
-    baro_20261030_091543.csv    ← gnss ausente si no hubo fix</code></pre>
+      <p><strong>Descargar un día específico:</strong></p>
+      <pre><code>python3 descargar_datos.py --fecha 20261030</code></pre>
+
+      <p><strong>Descargar todo</strong> — los archivos que ya existen localmente con el mismo MD5 se omiten:</p>
+      <pre><code>python3 descargar_datos.py</code></pre>
+      <pre><code>Resumen:
+  Archivos en Drive : 106
+  Descargados       : 102
+  Ya existían       : 4
+  Con error         : 0</code></pre>
+
+      <h3>Estructura local</h3>
+      <p>Los archivos se guardan en <code>datos/</code>, replicando la organización de Drive:</p>
+      <pre><code>gnss-project-analysis/
+├── datos/
+│   ├── 20260829/
+│   │   ├── baro_20260829_002453.csv
+│   │   ├── gnss_20260829_002453.csv
+│   │   └── imu_20260829_002453.csv
+│   └── 20261030/
+│       ├── imu_20261030_091543.csv
+│       └── baro_20261030_091543.csv    ← gnss ausente si no hubo fix
+├── descargar_datos.py
+├── token.json          ← no se sube a git (.gitignore)
+└── .gitignore</code></pre>
+
+      <div class="callout callout-warn">
+        <span class="tag">importante</span>
+        <p style="margin-bottom:0;">El directorio <code>datos/</code> y el archivo <code>token.json</code> están excluidos del repositorio git mediante <code>.gitignore</code>. El token nunca debe commitearse — contiene credenciales OAuth que dan acceso a Google Drive del proyecto.</p>
+      </div>
+
+      <h3>Verificación de integridad</h3>
+      <p>Antes de guardar cada archivo, el script calcula el MD5 del archivo descargado y lo compara con el MD5 que reporta la API de Google Drive. Si coinciden, el archivo se guarda. Si ya existe un archivo local con el mismo MD5, la descarga se omite. Esto garantiza que los archivos locales son idénticos a los que subió la Raspberry Pi, y que ejecutar el script varias veces no duplica ni sobreescribe datos correctos.</p>
+
+      <h3>Requisitos</h3>
+      <p>El script requiere el entorno conda <code>gnss-analysis</code> activo. El archivo <code>token.json</code> debe estar en el mismo directorio que el script — se genera una sola vez siguiendo la guía <a href="sincronizacion_drive.html">Sincronización con Google Drive</a>. El mismo token que usa la Raspberry Pi es válido para la descarga, ya que ambos usan el scope <code>https://www.googleapis.com/auth/drive</code>.</p>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
