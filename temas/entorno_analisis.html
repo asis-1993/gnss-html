@@ -180,6 +180,11 @@ conda env export > environment.yml</code></pre>
           <td>Lanzar con <code>jupyter lab</code> desde la terminal con el entorno activo.</td>
         </tr>
       </table>
+
+      <div class="callout">
+        <span class="tag">no es necesario desactivar</span>
+        <p style="margin-bottom:0;">No es necesario ejecutar <code>conda deactivate</code> al terminar. <code>conda activate</code> no lanza ningún proceso en memoria: solo redirige el <code>PATH</code> de la sesión actual para que apunte a las librerías del ambiente. Cuando se cierra la terminal o VS Code, esa redirección desaparece sola.</p>
+      </div>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
