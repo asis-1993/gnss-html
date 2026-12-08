@@ -232,6 +232,8 @@ li{margin-bottom:6px;}
 .pending{
   opacity:0.55;
   border-style:dashed;
+  pointer-events:none;
+  cursor:default;
 }
 
 /* ---------- Bloques de código ---------- */
