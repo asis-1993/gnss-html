@@ -23,7 +23,7 @@
       <h4>Hardware del sistema</h4>
       <ul>
         <li><a href="hardware.html">Descripción del hardware</a></li>
-        <li><a href="imagen_sistema.html" class="pending">Imagen del sistema operativo</a></li>
+        <li><a href="imagen_sistema.html">Imagen del sistema operativo</a></li>
       </ul>
       <h4>Configuración del sistema</h4>
       <ul>
@@ -55,44 +55,20 @@
     <header class="page-header">
       <p class="kicker">Configuración del sistema</p>
       <h1>Conexión WiFi y SSH</h1>
-      <p class="lede">Cómo preparar la <strong>Raspberry Pi 5</strong> con <strong>Debian GNU/Linux 13 (trixie)</strong> para conectarse a la red WiFi y acceder por SSH desde Linux o Windows.</p>
+      <p class="lede">Cómo agregar las credenciales WiFi a la microSD y conectarse a la Raspberry Pi por SSH desde Linux o Windows. Requiere haber grabado previamente la <a href="imagen_sistema.html">imagen del sistema</a>.</p>
     </header>
 
-    <div class="callout">
-      <span class="tag">requisito previo</span>
-      <p style="margin-bottom:0;">Esta guía asume que la microSD ya tiene la imagen del sistema grabada y que el sistema operativo arrancó correctamente por primera vez. Si aún no has preparado la tarjeta, consulta primero <a href="imagen_sistema.html">Imagen del sistema</a>.</p>
-    </div>
-
     <section>
-      <h2>Requisitos previos</h2>
+      <h2>Requisitos</h2>
       <ul>
-        <li><strong>Raspberry Pi 5 Model B</strong> — única versión soportada</li>
-        <li>Tarjeta microSD (mínimo 32 GB — recomendado Samsung o SanDisk Endurance)</li>
+        <li>microSD con la imagen del sistema ya grabada (ver <a href="imagen_sistema.html">Imagen del sistema operativo</a>)</li>
         <li>Red WiFi disponible (nombre y contraseña)</li>
         <li>Acceso al panel de administración del router</li>
-        <li>PC con Linux (Ubuntu 22.04+) o Windows 10/11 para grabar la microSD</li>
       </ul>
-      <div class="callout">
-        <span class="tag">compatibilidad</span>
-        <p style="margin-bottom:0;">La imagen preconfigurada fue creada y probada exclusivamente para la <strong>Raspberry Pi 5</strong>. No es compatible con modelos anteriores (Raspberry Pi 4, 3, B+, etc.) debido a diferencias en el chip de procesamiento y las interfaces de hardware.</p>
-      </div>
     </section>
 
     <section>
-      <h2>Paso 1 — Grabar la imagen en la microSD</h2>
-      <p>Descarga la imagen preconfigurada del repositorio del proyecto. La imagen incluye el sistema operativo, las librerías de Python, los scripts de adquisición y todas las configuraciones de hardware (GPIO, I²C, UART). Solo es necesario agregar las credenciales WiFi.</p>
-      <p>Graba la imagen con el <strong>Raspberry Pi Imager</strong>:</p>
-      <ol>
-        <li>Abre el Raspberry Pi Imager</li>
-        <li>En <em>Operating System</em> selecciona <strong>Use custom</strong></li>
-        <li>Elige el archivo <code>.img.xz</code> descargado</li>
-        <li>Se selecciona la microSD en <em>Storage</em></li>
-        <li>Haz clic en <strong>Next</strong> — cuando pregunte si deseas aplicar configuración personalizada, selecciona <strong>No</strong> — la imagen ya viene preconfigurada</li>
-      </ol>
-    </section>
-
-    <section>
-      <h2>Paso 2 — Agregar la red WiFi</h2>
+      <h2>Paso 1 — Agregar la red WiFi</h2>
       <p>La única configuración necesaria es agregar las credenciales de la red WiFi. Este paso varía según el sistema operativo del equipo utilizado.</p>
 
       <h3>En Linux</h3>
@@ -186,7 +162,7 @@ sudo umount /media/TU_USUARIO/rootfs</code></pre>
     </section>
 
     <section>
-      <h2>Paso 3 — Encender y conectarse por SSH</h2>
+      <h2>Paso 2 — Encender y conectarse por SSH</h2>
       <p>Se inserta la microSD en la Raspberry Pi y se conecta la alimentación. Se espera aproximadamente <strong>60 segundos</strong>.</p>
 
       <h3>Encontrar la dirección IP</h3>
@@ -237,7 +213,7 @@ ssh adq@192.168.1.XXX</code></pre>
     </section>
 
     <section>
-      <h2>Paso 4 — Fijar la dirección IP (recomendado)</h2>
+      <h2>Paso 3 — Fijar la dirección IP (recomendado)</h2>
       <p>Por defecto el router asigna una dirección IP diferente cada vez que la Raspberry Pi se conecta. Para evitar tener que buscarla en cada ocasión, se se configura una <strong>reserva de DHCP</strong> en el router.</p>
       <p>Se accede al panel de administración del router y se se busca la sección de <em>reserva de DHCP</em> o <em>asignación estática de IP</em>. Se registra la dirección MAC de la Raspberry Pi junto con la IP que se desea asignar de forma permanente.</p>
       <p>Se consulta la dirección MAC con:</p>

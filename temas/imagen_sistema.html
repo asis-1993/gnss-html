@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Imagen del sistema operativo · Documentación</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="layout">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand"><a href="../index.html" style="color:inherit;text-decoration:none;">Documentación</a></div>
+    <div class="brand-sub">Sistema de adquisición vehicular</div>
+    <nav>
+      <h4>Primeros pasos</h4>
+      <ul>
+        <li><a href="inicio_rapido.html">Preparación del sistema</a></li>
+      </ul>
+      <h4>Hardware del sistema</h4>
+      <ul>
+        <li><a href="hardware.html">Descripción del hardware</a></li>
+        <li><a href="imagen_sistema.html" class="active">Imagen del sistema operativo</a></li>
+      </ul>
+      <h4>Configuración del sistema</h4>
+      <ul>
+        <li><a href="conexion_wifi.html">Conexión WiFi y SSH</a></li>
+        <li><a href="sincronizacion_drive.html">Sincronización con Google Drive</a></li>
+        <li><a href="rtc_sincronizacion.html">RTC y sincronización horaria</a></li>
+        <li><a href="referencia_configuracion.html">Referencia de configuración</a></li>
+      </ul>
+      <h4>Sensores y adquisición</h4>
+      <ul>
+        <li><a href="frecuencias_muestreo.html">Frecuencias de muestreo</a></li>
+        <li><a href="configuracion_gnss.html">Configuración del GNSS</a></li>
+      </ul>
+      <h4>Análisis de datos</h4>
+      <ul>
+        <li><a href="pipeline_dispositivo.html">Pipeline — Dispositivo</a></li>
+        <li><a href="pipeline_analisis.html">Pipeline — Análisis</a></li>
+        <li><a href="entorno_analisis.html">Entorno de análisis</a></li>
+        <li><a href="descarga_sesiones.html">Descarga de sesiones</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <!-- ============ CONTENIDO ============ -->
+  <main class="content">
+
+    <header class="page-header">
+      <p class="kicker">Hardware del sistema</p>
+      <h1>Imagen del sistema operativo</h1>
+      <p class="lede">La imagen preconfigurada incluye el sistema operativo, las librerías de Python, los scripts de adquisición y todas las configuraciones de hardware (GPIO, I²C, UART). Solo es necesario agregar las credenciales WiFi.</p>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Requisitos</h2>
+      <ul>
+        <li><strong>Raspberry Pi 5 Model B</strong> — única versión soportada</li>
+        <li>Tarjeta microSD de al menos 32 GB (recomendado Samsung o SanDisk Endurance)</li>
+        <li>PC con Linux (Ubuntu 22.04+) o Windows 10/11 para grabar la microSD</li>
+        <li><a href="https://www.raspberrypi.com/software/" target="_blank">Raspberry Pi Imager</a> instalado en la PC</li>
+      </ul>
+
+      <div class="callout">
+        <span class="tag">compatibilidad</span>
+        <p style="margin-bottom:0;">La imagen fue creada y probada exclusivamente para la <strong>Raspberry Pi 5</strong>. No es compatible con modelos anteriores (Raspberry Pi 4, 3, B+, etc.) debido a diferencias en el chip de procesamiento y las interfaces de hardware.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Paso 1 — Descargar la imagen</h2>
+      <p>Descarga la imagen preconfigurada desde el repositorio del proyecto:</p>
+
+      <div class="callout callout-warn">
+        <span class="tag">enlace pendiente</span>
+        <p style="margin-bottom:0;">La imagen se publicará al finalizar la validación del sistema. El enlace de descarga se actualizará aquí.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Paso 2 — Grabar la imagen en la microSD</h2>
+      <p>Graba la imagen con el <strong>Raspberry Pi Imager</strong>:</p>
+      <ol>
+        <li>Abre el Raspberry Pi Imager</li>
+        <li>En <em>Operating System</em> selecciona <strong>Use custom</strong></li>
+        <li>Elige el archivo <code>.img.xz</code> descargado</li>
+        <li>Selecciona la microSD en <em>Storage</em></li>
+        <li>Haz clic en <strong>Next</strong> — cuando pregunte si deseas aplicar configuración personalizada, selecciona <strong>No</strong> — la imagen ya viene preconfigurada</li>
+      </ol>
+
+      <div class="callout">
+        <span class="tag">no personalizar</span>
+        <p style="margin-bottom:0;">La opción de personalización del Raspberry Pi Imager (hostname, usuario, contraseña, WiFi) no debe usarse. La imagen ya tiene usuario <code>adq</code>, contraseña y configuración de hardware predefinidos. Aplicar configuración personalizada puede dejar el sistema en un estado inconsistente.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Contenido de la imagen</h2>
+      <table>
+        <tr><th>Componente</th><th>Versión</th><th>Notas</th></tr>
+        <tr>
+          <td>Sistema operativo</td>
+          <td>Debian GNU/Linux 13 (trixie)</td>
+          <td>Modo consola, sin entorno gráfico</td>
+        </tr>
+        <tr>
+          <td>Python</td>
+          <td>3.11</td>
+          <td>Librerías de adquisición incluidas</td>
+        </tr>
+        <tr>
+          <td>Scripts de adquisición</td>
+          <td>Versión A</td>
+          <td><code>adquisicion.py</code>, <code>sincronizacion.py</code>, <code>control.py</code></td>
+        </tr>
+        <tr>
+          <td>Configuración GPIO / I²C / UART</td>
+          <td>—</td>
+          <td>Definida en <code>/boot/firmware/config.txt</code></td>
+        </tr>
+        <tr>
+          <td>Servicio systemd</td>
+          <td>—</td>
+          <td><code>adquisicion.service</code> habilitado en arranque</td>
+        </tr>
+        <tr>
+          <td>Usuario del sistema</td>
+          <td>—</td>
+          <td><code>adq</code> — credenciales en la referencia de configuración</td>
+        </tr>
+      </table>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Siguiente paso</h2>
+      <p>Una vez grabada la microSD, el siguiente paso es agregar las credenciales WiFi y conectarse por SSH. Consulta <a href="conexion_wifi.html">Conexión WiFi y SSH</a>.</p>
+    </section>
+
+    <footer class="page-footer">
+      Documentación del sistema de adquisición de datos vehiculares — Universidad Tecnológica de la Mixteca.
+    </footer>
+
+  </main>
+</div>
+</body>
+</html>
