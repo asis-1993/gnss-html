@@ -157,13 +157,6 @@ pip install google-auth-oauthlib google-api-python-client</code></pre>
       </div>
     </section>
 
-    <section>
-      <h2>Anomalías conocidas</h2>
-
-      <h3>Sesión con archivo duplicado</h3>
-      <p>La sesión <code>20260928_113445</code> contiene dos archivos barométricos en Drive (<code>baro, baro, gnss, imu</code>). Esto puede ocurrir si el script de sincronización en la Raspberry Pi subió el archivo dos veces debido a un error de red o una interrupción durante la verificación MD5. El script de descarga maneja este caso: descarga el primero y omite el segundo (mismo nombre, mismo contenido).</p>
-    </section>
-
   </main>
 </div>
 </body>
