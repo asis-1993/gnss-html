@@ -243,13 +243,6 @@
 }</code></pre>
       </div>
 
-      <div class="callout">
-        <span class="tag">caso de estudio y generalización</span>
-        <p>El sistema fue desarrollado y validado sobre datos capturados en la <strong>Carretera Federal 190 (Oaxaca–Puebla)</strong>, seleccionada como caso de estudio por su accidentalidad documentada y por ser la ruta operativa de las unidades estudiadas. Es una carretera con geometría exigente, curvas pronunciadas y gradientes significativos de altitud, lo que la hace representativa para la detección de eventos de riesgo. A lo largo de la ruta también se presentan variaciones en la condición del pavimento: tramos bien conservados alternados con zonas deterioradas, baches y parches, que generan una vibración de fondo característica en el IMU que el clasificador debe distinguir de los eventos de conducción.</p>
-        <p>El sistema no tiene limitantes técnicas que lo restrinjan a esa ruta. Las features del clasificador son inerciales y cinemáticas, aceleraciones, velocidad angular y velocidad sobre el suelo, independientes de la geografía. Los datos GNSS cumplen una función adicional de geolocalización: permiten mapear los eventos detectados sobre la carretera, lo cual es un entregable independiente del clasificador.</p>
-        <p>El pipeline admite además una capa de reglas deterministas configurable por el operador de transporte, como un límite de velocidad operativo por encima del cual cualquier segmento se marca como riesgo, independientemente de las señales inerciales. Esta capa se define en la configuración del análisis, separada de la configuración del hardware.</p>
-        <p style="margin-bottom:0;">La generalización a otras rutas o categorías vehiculares es técnicamente viable y requeriría datos adicionales para reentrenamiento y validación, lo cual queda como línea de trabajo futuro.</p>
-      </div>
     </section>
 
     <footer class="page-footer">
