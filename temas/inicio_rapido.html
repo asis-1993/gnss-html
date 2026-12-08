@@ -20,10 +20,10 @@
       <h4>Hardware del sistema</h4>
       <ul>
         <li><a href="hardware.html">Descripción del hardware</a></li>
-        <li><a href="imagen_sistema.html">Imagen del sistema operativo</a></li>
       </ul>
       <h4>Configuración del sistema</h4>
       <ul>
+        <li><a href="imagen_sistema.html">Imagen del sistema operativo</a></li>
         <li><a href="conexion_wifi.html">Conexión WiFi y SSH</a></li>
         <li><a href="sincronizacion_drive.html">Sincronización con Google Drive</a></li>
         <li><a href="rtc_sincronizacion.html">RTC y sincronización horaria</a></li>
@@ -58,17 +58,22 @@
     </div>
 
     <section>
-      <h2>Paso 1 — Preparar la microSD</h2>
-      <p>Grabar la imagen preconfigurada en la microSD y agregar las credenciales de la red WiFi. Consultar la guía <a href="conexion_wifi.html">Conexión WiFi y SSH</a> para el procedimiento completo.</p>
+      <h2>Paso 1 — Grabar la imagen del sistema</h2>
+      <p>Descargar la imagen preconfigurada y grabarla en la microSD con Raspberry Pi Imager. Consultar la guía <a href="imagen_sistema.html">Imagen del sistema operativo</a> para el procedimiento completo.</p>
     </section>
 
     <section>
-      <h2>Paso 2 — Configurar la sincronización</h2>
+      <h2>Paso 2 — Agregar WiFi y conectarse por SSH</h2>
+      <p>Agregar las credenciales de la red WiFi a la microSD y conectarse a la Raspberry Pi por primera vez. Consultar la guía <a href="conexion_wifi.html">Conexión WiFi y SSH</a> para el procedimiento completo.</p>
+    </section>
+
+    <section>
+      <h2>Paso 3 — Configurar la sincronización con Drive</h2>
       <p>Crear el proyecto en Google Cloud, generar el token OAuth y copiarlo a la Raspberry Pi. Consultar la guía <a href="sincronizacion_drive.html">Sincronización con Google Drive</a> para el procedimiento completo.</p>
     </section>
 
     <section>
-      <h2>Paso 3 — Configuración inicial del sistema</h2>
+      <h2>Paso 4 — Configuración inicial del sistema</h2>
       <p>Con el interruptor en modo <strong>configuración</strong> (posición central), encender el dispositivo y conectarse por SSH:</p>
       <div class="code-block">
         <div class="code-label">bash</div>
@@ -79,7 +84,7 @@
       <div class="code-block">
         <div class="code-label">bash</div>
         <pre><code>cd /home/adq/proyecto-gnss
-source env_librerias_gnss/bin/activate
+conda activate gnss-analysis
 python3 configurar_sistema.py</code></pre>
       </div>
 
@@ -102,7 +107,7 @@ El sistema está listo para iniciar sesiones de captura.</div>
     </section>
 
     <section>
-      <h2>Paso 4 — Verificar la configuración</h2>
+      <h2>Paso 5 — Verificar la configuración</h2>
       <p>Antes de cerrar la sesión SSH, verificar que el archivo <code>config.json</code> contiene los valores correctos:</p>
       <div class="code-block">
         <div class="code-label">bash</div>
@@ -128,7 +133,7 @@ El sistema está listo para iniciar sesiones de captura.</div>
     </section>
 
     <section>
-      <h2>Paso 5 — Primera sesión de captura</h2>
+      <h2>Paso 6 — Primera sesión de captura</h2>
       <p>Apagar el dispositivo con el botón físico. Cambiar el interruptor a la posición de <strong>captura</strong> (izquierda) y encender nuevamente.</p>
       <p>El LED parpadeará lentamente (1 Hz) indicando que la adquisición está en curso. El sistema capturará datos de los tres sensores de forma autónoma hasta que se apague el dispositivo.</p>
 
@@ -145,7 +150,7 @@ El sistema está listo para iniciar sesiones de captura.</div>
     </section>
 
     <section>
-      <h2>Paso 6 — Primera sincronización</h2>
+      <h2>Paso 7 — Primera sincronización</h2>
       <p>Al terminar la sesión de captura, apagar el dispositivo, cambiar el interruptor a la posición de <strong>sincronización</strong> (derecha) y encender nuevamente.</p>
       <p>El sistema se conectará automáticamente a la red WiFi y subirá todos los archivos pendientes a Google Drive. Al completarse, el LED quedará fijo. En ese momento el dispositivo puede apagarse.</p>
     </section>
