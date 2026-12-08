@@ -122,6 +122,17 @@
 
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
+      <h2>Modo configuración</h2>
+      <p>Con el interruptor en la posición central, el sistema arranca en modo de espera. No ejecuta ningún script de captura ni de sincronización. Permite acceder a la Raspberry Pi por SSH para realizar ajustes: modificar parámetros en <code>config.json</code>, revisar logs, actualizar el código o verificar el estado del sistema antes de salir a campo.</p>
+
+      <div class="callout">
+        <span class="tag">cuándo usarlo</span>
+        <p style="margin-bottom:0;">Usar este modo antes de cualquier modificación de configuración. Los cambios en <code>config.json</code> (frecuencias de muestreo, modo GNSS, rangos del IMU) solo toman efecto al reiniciar en modo captura.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
       <h2>Captura — <code>adquisicion.py</code></h2>
       <p>En modo captura, <code>adquisicion.py</code> lanza un proceso independiente por sensor usando <code>multiprocessing</code>. Los tres procesos escriben de forma concurrente en archivos CSV separados.</p>
 

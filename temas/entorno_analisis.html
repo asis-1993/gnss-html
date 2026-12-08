@@ -172,7 +172,7 @@ conda deactivate</code></pre>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
-      <h2>Estructura del repositorio <code>gnss-analysis</code></h2>
+      <h2>Estructura del módulo de análisis</h2>
 
       <pre><code>gnss-analysis/
   descargar_datos.py       ← descarga CSVs desde Google Drive (OAuth + MD5)
@@ -184,7 +184,7 @@ conda deactivate</code></pre>
 
       <div class="callout callout-warn">
         <span class="tag">seguridad — token.json</span>
-        <p style="margin-bottom:0;"><code>token.json</code> contiene las credenciales OAuth del usuario de Google y está en <code>.gitignore</code>. Nunca debe subirse al repositorio. Para obtenerlo en un equipo nuevo hay que completar el flujo de autorización OAuth con la cuenta de Google del proyecto.</p>
+        <p style="margin-bottom:0;"><code>token.json</code> contiene las credenciales OAuth del usuario de Google. Nunca debe subirse al control de versiones. Para obtenerlo en un equipo nuevo hay que completar el flujo de autorización OAuth con la cuenta de Google del proyecto.</p>
       </div>
     </section>
 
