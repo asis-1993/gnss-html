@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pipeline de datos · Documentación</title>
+<title>Pipeline — Dispositivo · Documentación</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -37,7 +37,8 @@
       </ul>
       <h4>Análisis de datos</h4>
       <ul>
-        <li><a href="pipeline_datos.html" class="active">Pipeline de datos</a></li>
+        <li><a href="pipeline_dispositivo.html" class="active">Pipeline — Dispositivo</a></li>
+        <li><a href="pipeline_analisis.html">Pipeline — Análisis</a></li>
         <li><a href="entorno_analisis.html">Entorno de análisis</a></li>
         <li><a href="descarga_sesiones.html">Descarga de sesiones</a></li>
       </ul>
@@ -49,8 +50,8 @@
 
     <header class="page-header">
       <p class="kicker">Análisis de datos</p>
-      <h1>Pipeline de datos</h1>
-      <p class="lede">Recorrido completo de los datos desde la captura en campo hasta la matriz de features lista para clasificación, pasando por la subida a Drive, la descarga en la PC, la fusión de sensores y el preprocesamiento.</p>
+      <h1>Pipeline — Dispositivo</h1>
+      <p class="lede">Recorrido de los datos dentro del dispositivo: modos de operación, captura en campo y sincronización con Google Drive.</p>
     </header>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
@@ -91,6 +92,8 @@
           <td>Matriz de 19 features, régimen &ge; 50 km/h</td>
         </tr>
       </table>
+
+      <p>Las etapas 1 y 2 ocurren en el dispositivo (Raspberry Pi 5). Las etapas 3, 4 y 5 se documentan en <a href="pipeline_analisis.html">Pipeline — Análisis</a>.</p>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
@@ -192,190 +195,9 @@
       </div>
     </section>
 
-    <!-- ═══════════════════════════════════════════════════════════ -->
-    <section>
-      <h2>Descarga — <code>descargar_datos.py</code></h2>
-      <p>Descarga las sesiones desde Google Drive a la PC de análisis. Es el punto de entrada al pipeline de análisis.</p>
-
-      <pre><code># Descargar todas las sesiones pendientes
-python descargar_datos.py
-
-# Solo un día específico
-python descargar_datos.py --fecha 20261030
-
-# Listar sesiones disponibles sin descargar
-python descargar_datos.py --listar</code></pre>
-
-      <p>El script verifica la integridad de cada archivo por MD5. Si el archivo ya existe localmente con el mismo hash, lo omite sin sobrescribir. Puede ejecutarse repetidamente sin riesgo de duplicar ni corromper datos.</p>
-
-      <p>La estructura local resultante replica la de Drive:</p>
-      <pre><code>datos/
-  20261026/
-    imu_20261026_152022.csv
-    gnss_20261026_152022.csv
-    baro_20261026_152022.csv
-  20261030/
-    imu_20261030_091543.csv
-    baro_20261030_091543.csv    ← gnss ausente si no hubo fix</code></pre>
-    </section>
-
-    <!-- ═══════════════════════════════════════════════════════════ -->
-    <section>
-      <h2>Fusión de sensores — <code>fusion_sensores.py</code></h2>
-      <p>Los tres archivos CSV operan a frecuencias distintas. <code>fusion_sensores.py</code> los integra en un único DataFrame a 100 Hz usando el IMU como eje temporal.</p>
-
-      <h3>API pública</h3>
-      <pre><code>from fusion_sensores import listar_dias, listar_sesiones, cargar_sesiones
-
-# Ver días disponibles
-for dia in listar_dias():
-    print(dia)
-
-# Ver sesiones de un día
-for s in listar_sesiones("20261030"):
-    print(s)
-
-# Cargar una sesión
-df, sesiones = cargar_sesiones(
-    desde=("20261030", "152022"),
-    hasta=("20261030", "152022"),
-)
-
-# Cargar un rango (puede cruzar medianoche, máximo 7 días)
-df, sesiones = cargar_sesiones(
-    desde=("20261030", "221223"),
-    hasta=("20261031", "012343"),
-)</code></pre>
-
-      <h3>Estrategia de fusión</h3>
-      <p>La fusión usa <code>merge_asof(direction="backward")</code>: cada muestra IMU hereda el valor GNSS y barométrico más reciente sin exceder su marca de tiempo. No se generan valores interpolados. Los períodos sin fix GNSS quedan con <code>NaN</code> en las columnas de posición y velocidad.</p>
-
-      <h3>Filtro de calidad GNSS</h3>
-      <p>Antes de la fusión, cada trama GNSS se evalúa. Las que no cumplen ambos criterios tienen sus columnas de posición y velocidad invalidadas, pero <code>hdop</code> y <code>num_sats</code> se conservan para trazabilidad.</p>
-
-      <table>
-        <tr><th>Criterio</th><th>Umbral</th><th>Columnas afectadas si falla</th></tr>
-        <tr>
-          <td>Dilución horizontal (HDOP)</td>
-          <td>&le; 2.0</td>
-          <td rowspan="2"><code>latitude, longitude, altitude_m, speed_kmh, course</code> → <code>NaN</code></td>
-        </tr>
-        <tr>
-          <td>Satélites visibles</td>
-          <td>&ge; 4</td>
-        </tr>
-      </table>
-    </section>
-
-    <!-- ═══════════════════════════════════════════════════════════ -->
-    <section>
-      <h2>Preprocesamiento — <code>preprocesar.py</code></h2>
-      <p>Recibe el DataFrame fusionado y entrega la matriz de features lista para el pipeline de clasificación.</p>
-
-      <pre><code>from fusion_sensores import cargar_sesiones
-from preprocesar import preprocesar, FEATURES
-
-df_raw, _ = cargar_sesiones(
-    desde=("20261030", "152022"),
-    hasta=("20261030", "152022"),
-)
-df = preprocesar(df_raw)
-X  = df[FEATURES].values   # matriz de entrada al pipeline ML</code></pre>
-
-      <h3>Filtro de régimen de velocidad</h3>
-      <p>El análisis se focaliza en el régimen de alta velocidad. El filtro clasifica cada fila en tres categorías:</p>
-
-      <table>
-        <tr><th>Condición</th><th>Acción</th><th>Razón</th></tr>
-        <tr>
-          <td><code>speed_kmh &ge; 50</code></td>
-          <td>Conservar</td>
-          <td>Régimen carretero confirmado</td>
-        </tr>
-        <tr>
-          <td><code>speed_kmh &lt; 50</code></td>
-          <td>Descartar</td>
-          <td>Baja velocidad confirmada</td>
-        </tr>
-        <tr>
-          <td><code>speed_kmh = NaN</code></td>
-          <td>Conservar</td>
-          <td>Régimen desconocido: el GNSS no pudo calcular la velocidad, pero el vehículo pudo estar a alta velocidad (tormenta, cañón, túnel). IMU y baro siguen disponibles.</td>
-        </tr>
-      </table>
-
-      <div class="callout callout-warn">
-        <span class="tag">NaN no es baja velocidad</span>
-        <p style="margin-bottom:0;">Un <code>NaN</code> en <code>speed_kmh</code> indica que <code>hdop</code> o <code>num_sats</code> superaron el umbral de calidad, no que el vehículo esté detenido. Descartar esas filas implicaría perder eventos de riesgo ocurridos con señal GNSS degradada.</p>
-      </div>
-
-      <h3>Vector de 19 features</h3>
-
-      <table>
-        <tr><th>Origen</th><th>Feature</th><th>Descripción</th></tr>
-        <tr>
-          <td rowspan="2">IMU directo</td>
-          <td><code>acc_x, acc_y, acc_z</code></td>
-          <td>Aceleración lineal por eje (g)</td>
-        </tr>
-        <tr>
-          <td><code>gyr_x, gyr_y, gyr_z</code></td>
-          <td>Velocidad angular por eje (°/s)</td>
-        </tr>
-        <tr>
-          <td rowspan="5">IMU derivado</td>
-          <td><code>accel_mag</code></td>
-          <td>Magnitud del vector de aceleración</td>
-        </tr>
-        <tr>
-          <td><code>gyro_mag</code></td>
-          <td>Magnitud del vector de giro</td>
-        </tr>
-        <tr>
-          <td><code>jerk</code></td>
-          <td>Derivada de <code>accel_mag</code> respecto al tiempo</td>
-        </tr>
-        <tr>
-          <td><code>accel_mag_mean, accel_mag_std</code></td>
-          <td>Media y desviación estándar de aceleración en ventana de 1 s</td>
-        </tr>
-        <tr>
-          <td><code>gyro_mag_mean, gyro_mag_std</code></td>
-          <td>Media y desviación estándar de giro en ventana de 1 s</td>
-        </tr>
-        <tr>
-          <td rowspan="4">GNSS</td>
-          <td><code>speed_kmh</code></td>
-          <td>Velocidad sobre el suelo (puede ser NaN)</td>
-        </tr>
-        <tr>
-          <td><code>course</code></td>
-          <td>Rumbo 0–360° (puede ser NaN)</td>
-        </tr>
-        <tr>
-          <td><code>delta_speed</code></td>
-          <td>Variación de velocidad entre tramas GNSS consecutivas</td>
-        </tr>
-        <tr>
-          <td><code>delta_course</code></td>
-          <td>Variación circular de rumbo (maneja cruce 0°/360°)</td>
-        </tr>
-        <tr>
-          <td rowspan="2">Barométrico</td>
-          <td><code>pressure_hpa</code></td>
-          <td>Presión barométrica (hPa)</td>
-        </tr>
-        <tr>
-          <td><code>grad_presion</code></td>
-          <td>Gradiente de presión entre muestras consecutivas</td>
-        </tr>
-      </table>
-
-      <div class="callout">
-        <span class="tag">sensor primario</span>
-        <p style="margin-bottom:0;">El IMU es el sensor primario: siempre disponible, nunca opcional. El GNSS aporta velocidad y rumbo cuando la señal lo permite. El pipeline continúa operando con IMU y barométrico cuando el GNSS está degradado. Ningún evento de riesgo se descarta por ausencia de señal GNSS.</p>
-      </div>
-    </section>
+    <footer class="page-footer">
+      Documentación del sistema de adquisición de datos vehiculares — Universidad Tecnológica de la Mixteca.
+    </footer>
 
   </main>
 </div>
