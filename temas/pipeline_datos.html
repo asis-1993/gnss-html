@@ -56,7 +56,7 @@
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
       <h2>Visión general</h2>
-      <p>Los datos recorren cuatro etapas. Los archivos CSV originales se conservan en Google Drive como fuente de verdad y nunca se modifican.</p>
+      <p>Los datos recorren cinco etapas. Los archivos CSV originales se conservan en Google Drive como fuente de verdad y nunca se modifican.</p>
 
       <table>
         <tr><th>Etapa</th><th>Dónde ocurre</th><th>Script</th><th>Salida</th></tr>
@@ -64,22 +64,28 @@
           <td>1. Captura</td>
           <td>Raspberry Pi 5 (vehículo)</td>
           <td><code>adquisicion.py</code></td>
-          <td>CSV en microSD → Google Drive</td>
+          <td>CSV en microSD</td>
         </tr>
         <tr>
-          <td>2. Descarga</td>
+          <td>2. Sincronización</td>
+          <td>Raspberry Pi 5</td>
+          <td><code>sincronizacion.py</code></td>
+          <td>CSV en Google Drive</td>
+        </tr>
+        <tr>
+          <td>3. Descarga</td>
           <td>PC de análisis</td>
           <td><code>descargar_datos.py</code></td>
           <td><code>datos/YYYYMMDD/</code> local</td>
         </tr>
         <tr>
-          <td>3. Fusión</td>
+          <td>4. Fusión</td>
           <td>PC de análisis</td>
           <td><code>fusion_sensores.py</code></td>
           <td>DataFrame a 100 Hz (IMU + GNSS + baro)</td>
         </tr>
         <tr>
-          <td>4. Preprocesamiento</td>
+          <td>5. Preprocesamiento</td>
           <td>PC de análisis</td>
           <td><code>preprocesar.py</code></td>
           <td>Matriz de 19 features, régimen &ge; 50 km/h</td>
