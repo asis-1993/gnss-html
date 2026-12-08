@@ -42,8 +42,8 @@
 
       <h4>Análisis de datos</h4>
       <ul>
-        <li><a href="temas/entorno_analisis.html">Entorno de análisis (conda + Docker)</a></li>
-        <li><a href="temas/descarga_sesiones.html">Descarga de sesiones</a></li>
+        <li><a href="temas/entorno_analisis.html">Entorno de análisis</a></li>
+        <li><a href="temas/pipeline_analisis.html">Pipeline de análisis</a></li>
       </ul>
     </nav>
   </aside>
@@ -55,6 +55,11 @@
       <h1>Documentación del proyecto</h1>
       <p class="lede">Guías de configuración y operación del sistema de adquisición de datos vehiculares. Selecciona un tema en la barra lateral para comenzar.</p>
     </header>
+
+    <section class="intro-block">
+      <p>Este sitio documenta el sistema de adquisición de datos vehiculares desarrollado como proyecto de tesis de maestría en Ciencia de Datos en la Universidad Tecnológica de la Mixteca. El sistema integra sensores inerciales, GNSS y barométrico sobre una Raspberry Pi 5, con el objetivo de clasificar eventos de riesgo en conducción en carretera mediante un pipeline de aprendizaje semisupervisado.</p>
+      <p class="intro-alcance">La documentación cubre la configuración del hardware, la operación del dispositivo en campo y el pipeline de procesamiento de datos.</p>
+    </section>
 
     <h2>Primeros pasos</h2>
     <div class="topic-grid">
@@ -111,12 +116,12 @@
     <h2>Análisis de datos</h2>
     <div class="topic-grid">
       <a class="topic-card" href="temas/entorno_analisis.html">
-        <div class="topic-title">Entorno de análisis (conda + Docker)</div>
-        <div class="topic-desc">Configuración del ambiente conda para desarrollo y empaquetado Docker para despliegue reproducible</div>
+        <div class="topic-title">Entorno de análisis</div>
+        <div class="topic-desc">Configuración del ambiente conda para el análisis de datos</div>
       </a>
-      <a class="topic-card" href="temas/descarga_sesiones.html">
-        <div class="topic-title">Descarga de sesiones</div>
-        <div class="topic-desc">Descarga de archivos CSV desde Google Drive al equipo de análisis</div>
+      <a class="topic-card" href="temas/pipeline_analisis.html">
+        <div class="topic-title">Pipeline de análisis</div>
+        <div class="topic-desc">Descarga, fusión de sensores, preprocesamiento y extracción de características</div>
       </a>
     </div>
 

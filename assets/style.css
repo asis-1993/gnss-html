@@ -120,6 +120,24 @@ h3{font-size:1.02rem;margin:22px 0 8px 0;color:var(--accent);}
 p{margin:0 0 14px 0;font-size:1.03rem;}
 .lede{font-size:1.1rem;color:var(--ink-soft);max-width:60ch;}
 
+.intro-block{
+  border-left:3px solid var(--accent);
+  padding:16px 20px;
+  margin:28px 0 36px;
+  max-width:72ch;
+}
+.intro-block p{
+  margin:0 0 8px;
+  font-size:1rem;
+  line-height:1.7;
+  color:var(--ink);
+}
+.intro-block p:last-child{margin:0;}
+.intro-alcance{
+  color:var(--ink-soft) !important;
+  font-size:0.93rem !important;
+}
+
 .formula{
   background:var(--formula-bg);
   border:1px solid var(--rule);
