@@ -149,20 +149,20 @@
 
       <div class="callout">
         <span class="tag">campos registrados en CSV</span>
-        <p>El proceso de adquisición extrae de estas tramas los campos que se escriben en el CSV de GNSS:</p>
+        <p>El proceso de adquisición combina las tramas GGA y RMC de cada época y escribe una fila en el CSV de GNSS con estos campos:</p>
         <table style="margin-top:0.6em;">
           <tr><th>Columna CSV</th><th>Fuente NMEA</th><th>Descripción</th></tr>
-          <tr><td><code>timestamp_sys</code></td><td>reloj RPi</td><td>Marca de tiempo del sistema en nanosegundos</td></tr>
-          <tr><td><code>timestamp_gnss</code></td><td>RMC / GGA</td><td>Hora UTC del receptor (HHMMSS.ss)</td></tr>
-          <tr><td><code>lat</code></td><td>RMC / GGA</td><td>Latitud decimal (grados)</td></tr>
-          <tr><td><code>lon</code></td><td>RMC / GGA</td><td>Longitud decimal (grados)</td></tr>
-          <tr><td><code>speed_kmh</code></td><td>VTG / RMC</td><td>Velocidad sobre el suelo en km/h</td></tr>
-          <tr><td><code>course</code></td><td>VTG / RMC</td><td>Rumbo verdadero en grados (0–360)</td></tr>
-          <tr><td><code>fix_quality</code></td><td>GGA</td><td>Calidad del fix (0=sin fix, 1=GPS, 2=DGPS)</td></tr>
-          <tr><td><code>num_satellites</code></td><td>GGA</td><td>Número de satélites en uso</td></tr>
-          <tr><td><code>hdop</code></td><td>GGA</td><td>Dilución horizontal de precisión</td></tr>
+          <tr><td><code>timestamp_sys</code></td><td>reloj RPi</td><td>Hora local del sistema al recibir la trama, como texto con microsegundos</td></tr>
+          <tr><td><code>hora_gnss</code></td><td>GGA</td><td>Hora UTC del receptor (HHMMSS.s)</td></tr>
+          <tr><td><code>latitude</code></td><td>GGA</td><td>Latitud decimal (grados)</td></tr>
+          <tr><td><code>longitude</code></td><td>GGA</td><td>Longitud decimal (grados)</td></tr>
           <tr><td><code>altitude_m</code></td><td>GGA</td><td>Altitud sobre el nivel del mar en metros</td></tr>
+          <tr><td><code>speed_kmh</code></td><td>RMC</td><td>Velocidad sobre el suelo en km/h</td></tr>
+          <tr><td><code>course</code></td><td>RMC</td><td>Rumbo verdadero en grados (0–360)</td></tr>
+          <tr><td><code>num_sats</code></td><td>GGA</td><td>Número de satélites en uso</td></tr>
+          <tr><td><code>hdop</code></td><td>GGA</td><td>Dilución horizontal de precisión</td></tr>
         </table>
+        <p style="margin:0.8em 0 0 0;">Las tramas GGA sin fix (calidad 0) se descartan, por lo que no hay filas con "sin fix" en el CSV: el archivo empieza en el primer fix.</p>
       </div>
     </section>
 
@@ -183,7 +183,7 @@
 
       <div class="callout callout-warn">
         <span class="tag">inicio de sesión</span>
-        <p style="margin-bottom:0;">La sesión de captura no debe iniciarse inmediatamente al encender el sistema. Se recomienda esperar a que el indicador LED de GNSS parpadee a ritmo regular — señal de fix adquirido — antes de presionar el botón de inicio. Los primeros minutos del CSV tendrán <code>fix_quality = 0</code> y coordenadas vacías si se inicia antes del fix.</p>
+        <p style="margin-bottom:0;">La captura comienza sola al encender el sistema con el interruptor en modo captura, y el LED parpadea a 1 Hz sin importar si el receptor ya tiene fix: no hay ningún indicador de fix. Los primeros minutos de la sesión no tendrán datos de GNSS (el archivo <code>gnss_*.csv</code> empieza en el primer fix). Para perder menos datos, conviene encender el sistema con vista despejada del cielo y esperar unos minutos antes de ponerse en marcha. Durante el análisis, <code>ventanas.py</code> recorta ese tramo inicial (ver <a href="pipeline_analisis.html">Pipeline — Análisis</a>).</p>
       </div>
     </section>
 
@@ -196,41 +196,37 @@
       <div class="code-block">
         <div class="code-label">python — verificación de calidad del fix</div>
         <pre><code><span class="kw">import</span> pandas <span class="kw">as</span> pd
-<span class="kw">import</span> numpy <span class="kw">as</span> np
 
-gnss = pd.read_csv(<span class="st">"gnss_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>)
+gnss = pd.read_csv(<span class="st">"gnss_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>,
+                   parse_dates=[<span class="st">'timestamp_sys'</span>])
 
-<span class="cm"># Porcentaje de muestras con fix válido</span>
-fix_pct = (gnss[<span class="st">'fix_quality'</span>] &gt; 0).mean() * 100
-<span class="kw">print</span>(<span class="st">f"Fix válido: {fix_pct:.1f}% de las muestras"</span>)
+<span class="cm"># Porcentaje de filas con calidad suficiente (mismos umbrales que el análisis)</span>
+buenas = (gnss[<span class="st">'hdop'</span>] &lt;= 2.0) &amp; (gnss[<span class="st">'num_sats'</span>] &gt;= 4)
+<span class="kw">print</span>(<span class="st">f"Calidad suficiente: {buenas.mean() * 100:.1f}% de las filas"</span>)
 
 <span class="cm"># Velocidad máxima registrada</span>
 <span class="kw">print</span>(<span class="st">f"Velocidad máx: {gnss['speed_kmh'].max():.1f} km/h"</span>)
 
-<span class="cm"># Intervalo promedio entre muestras (esperado: ~200 ms)</span>
-dt = gnss[<span class="st">'timestamp_sys'</span>].diff().dropna() / <span class="nb">1e6</span>  <span class="cm"># a ms</span>
+<span class="cm"># Intervalo promedio entre filas (esperado: ~200 ms)</span>
+dt = gnss[<span class="st">'timestamp_sys'</span>].diff().dropna().dt.total_seconds() * 1000  <span class="cm"># a ms</span>
 <span class="kw">print</span>(<span class="st">f"Intervalo promedio: {dt.mean():.1f} ms ± {dt.std():.1f} ms"</span>)
 <span class="kw">print</span>(<span class="st">f"Intervalo máximo:   {dt.max():.1f} ms (huecos &gt;500ms indican pérdida de fix)"</span>)</code></pre>
       </div>
 
       <h3>Detectar segmentos sin fix</h3>
+      <p>Como el CSV no tiene filas durante la pérdida de fix, los segmentos sin señal aparecen como huecos entre filas consecutivas.</p>
       <div class="code-block">
         <div class="code-label">python — localizar pérdidas de señal</div>
-        <pre><code><span class="cm"># Identificar segmentos donde se perdió el fix</span>
-sin_fix = gnss[gnss[<span class="st">'fix_quality'</span>] == 0].copy()
+        <pre><code><span class="cm"># Huecos mayores a 1 s entre filas consecutivas (esperado: 200 ms)</span>
+dt = gnss[<span class="st">'timestamp_sys'</span>].diff().dt.total_seconds()
+huecos = gnss.loc[dt &gt; 1.0, <span class="st">'timestamp_sys'</span>]
 
-<span class="kw">if</span> len(sin_fix) == 0:
-    <span class="kw">print</span>(<span class="st">"✓ Sin pérdidas de fix durante la sesión"</span>)
+<span class="kw">if</span> len(huecos) == 0:
+    <span class="kw">print</span>(<span class="st">"[OK] Sin pérdidas de señal durante la sesión"</span>)
 <span class="kw">else</span>:
-    <span class="cm"># Agrupar en episodios consecutivos</span>
-    sin_fix[<span class="st">'grupo'</span>] = (sin_fix.index.to_series().diff() != 1).cumsum()
-    episodios = sin_fix.groupby(<span class="st">'grupo'</span>).agg(
-        inicio=(<span class="st">'timestamp_gnss'</span>, <span class="st">'first'</span>),
-        fin=(<span class="st">'timestamp_gnss'</span>, <span class="st">'last'</span>),
-        muestras=(<span class="st">'fix_quality'</span>, <span class="st">'count'</span>)
-    )
-    <span class="kw">print</span>(<span class="st">f"Episodios sin fix: {len(episodios)}"</span>)
-    <span class="kw">print</span>(episodios)</code></pre>
+    <span class="kw">print</span>(<span class="st">f"Huecos: {len(huecos)}"</span>)
+    <span class="kw">for</span> t, seg <span class="kw">in</span> dt[dt &gt; 1.0].items():
+        <span class="kw">print</span>(<span class="st">f"  se reanuda {gnss.loc[t, 'timestamp_sys']:%H:%M:%S}  tras {seg:.0f} s"</span>)</code></pre>
       </div>
 
       <div class="example">
@@ -245,7 +241,7 @@ sin_fix = gnss[gnss[<span class="st">'fix_quality'</span>] == 0].copy()
 
       <div class="callout">
         <span class="tag">impacto en el pipeline</span>
-        <p style="margin-bottom:0;">Las muestras del CSV fusionado con <code>fix_quality = 0</code> tienen coordenadas NaN. En el preprocesamiento, el filtro de velocidad mínima (&gt;50 km/h) usa <code>speed_kmh</code> del GNSS — si la velocidad también es NaN durante la pérdida de fix, esas filas quedan excluidas naturalmente del análisis. No se requiere imputación.</p>
+        <p style="margin-bottom:0;">Las filas con calidad insuficiente (HDOP &gt; 2.0 o menos de 4 satélites) se cargan con posición y velocidad en <code>NaN</code>. En el resumen por ventanas, una ventana necesita al menos 3 muestras con velocidad válida para tener <code>speed_mean</code> y <code>delta_speed</code>. El filtro de régimen de alta velocidad (&ge; 50 km/h) conserva las ventanas sin velocidad, porque un <code>NaN</code> no indica baja velocidad. No se imputa ningún valor.</p>
       </div>
     </section>
 
@@ -274,7 +270,7 @@ sin_fix = gnss[gnss[<span class="st">'fix_quality'</span>] == 0].copy()
         <tr>
           <td>Coordenadas congeladas (misma posición repetida &gt;30 s)</td>
           <td>Fix perdido con último valor propagado incorrectamente</td>
-          <td>Revisar <code>fix_quality</code> — si es 0, es pérdida real de señal</td>
+          <td>Revisar <code>hdop</code> y <code>num_sats</code>: valores altos o pocos satélites indican señal degradada</td>
         </tr>
         <tr>
           <td>HDOP &gt; 5 de forma persistente</td>

@@ -147,22 +147,19 @@
 
       <div class="callout">
         <span class="tag">georeferenciación de eventos</span>
-        <p style="margin-bottom:0;">Un bache en la CF-190 a 80 km/h queda ubicado con una incertidumbre de posición de aproximadamente 4 metros — suficiente para identificar el punto kilométrico del evento, pero no para hacer mapeo de precisión centimétrica.</p>
+        <p style="margin-bottom:0;">Un bache en carretera a 80 km/h queda ubicado con una incertidumbre de posición de aproximadamente 4 metros — suficiente para identificar el punto kilométrico del evento, pero no para hacer mapeo de precisión centimétrica.</p>
       </div>
 
-      <h3>Relación con el IMU en la fusión de datos</h3>
-      <p>En el pipeline de análisis, el IMU actúa como eje temporal principal. Por cada posición GNSS (200 ms), existen 20 muestras IMU (a 100 Hz). La fusión asigna a cada muestra IMU la posición GNSS más reciente disponible — no posterior — mediante <code>merge_asof(direction="backward")</code>.</p>
+      <h3>Relación con el IMU en el análisis</h3>
+      <p>En el pipeline de análisis cada sensor se resume por separado en ventanas de 1 segundo, y las tres tablas se unen por número de ventana. El IMU define las ventanas. En cada una hay unas 100 muestras del IMU y unas 5 del GNSS: el IMU conserva su resolución completa y el GNSS aporta velocidad y posición reales, sin repetir valores para igualar las frecuencias. El detalle está en <a href="pipeline_analisis.html">Pipeline — Análisis</a>.</p>
 
       <div class="example">
-        <h3>Ejemplo de alineación temporal</h3>
+        <h3>Qué aporta cada sensor en una ventana de 1 s</h3>
         <table>
-          <tr><th>Tiempo (ms)</th><th>IMU</th><th>GNSS</th><th>Posición asignada al IMU</th></tr>
-          <tr><td>0</td><td>muestra 1</td><td>posición A</td><td>posición A</td></tr>
-          <tr><td>10</td><td>muestra 2</td><td>—</td><td>posición A</td></tr>
-          <tr><td>20</td><td>muestra 3</td><td>—</td><td>posición A</td></tr>
-          <tr><td>…</td><td>…</td><td>—</td><td>posición A</td></tr>
-          <tr><td>190</td><td>muestra 20</td><td>—</td><td>posición A</td></tr>
-          <tr><td>200</td><td>muestra 21</td><td>posición B</td><td>posición B</td></tr>
+          <tr><th>Sensor</th><th>Muestras por ventana</th><th>Qué se calcula</th></tr>
+          <tr><td>IMU</td><td>~100</td><td>Media, desviación y máximo de las magnitudes de aceleración y giro; jerk máximo; media por eje</td></tr>
+          <tr><td>GNSS</td><td>~5</td><td>Velocidad media y cambio de velocidad (último menos primero)</td></tr>
+          <tr><td>Barométrico</td><td>~5</td><td>Cambio de presión (último menos primero)</td></tr>
         </table>
       </div>
     </section>
@@ -172,11 +169,11 @@
       <h2>Barométrico — 5 Hz</h2>
       <p>El BMP280 mide la presión atmosférica cada 200 ms. Los cambios de altitud en carretera son graduales — una rampa pronunciada produce variaciones de presión durante varios segundos — por lo que 5 Hz es más que suficiente para capturarlos sin perder información.</p>
 
-      <p>En la fusión de datos, el barométrico se alinea al IMU de la misma forma que el GNSS: cada muestra IMU recibe el valor de presión más reciente disponible.</p>
+      <p>En el análisis, el barométrico se resume por su cuenta: de las unas 5 muestras de cada ventana se calcula el cambio de presión, sin llevarlas a los 100 Hz del IMU.</p>
 
       <div class="callout">
         <span class="tag">gradiente de presión como feature</span>
-        <p style="margin-bottom:0;">En el preprocesamiento se calcula el gradiente de presión (<code>grad_presion</code>) como la variación de presión entre muestras consecutivas. Este valor permite distinguir segmentos en subida, bajada o terreno plano — información útil para contextualizar variaciones de aceleración longitudinal que no corresponden a eventos de riesgo sino a la geometría de la carretera.</p>
+        <p style="margin-bottom:0;">En cada ventana se calcula el gradiente de presión (<code>grad_presion</code>) como la diferencia entre la última y la primera muestra de la ventana, dividida entre el tiempo transcurrido (hPa por segundo). Como la presión absoluta depende del lugar y no de cómo se conduce, solo se usa su cambio. Este valor permite distinguir segmentos en subida, bajada o terreno plano, información útil para contextualizar variaciones de aceleración longitudinal que no corresponden a eventos de riesgo sino a la geometría de la carretera.</p>
       </div>
     </section>
 
@@ -190,12 +187,12 @@
         <div class="code-label">python — contar filas de cada CSV</div>
         <pre><code><span class="kw">import</span> pandas <span class="kw">as</span> pd
 
-imu  = pd.read_csv(<span class="st">"imu_20261101_083000.csv"</span>,  comment=<span class="st">'#'</span>)
-gnss = pd.read_csv(<span class="st">"gnss_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>)
-baro = pd.read_csv(<span class="st">"baro_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>)
+imu  = pd.read_csv(<span class="st">"imu_20261101_083000.csv"</span>,  comment=<span class="st">'#'</span>, parse_dates=[<span class="st">'timestamp_sys'</span>])
+gnss = pd.read_csv(<span class="st">"gnss_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>, parse_dates=[<span class="st">'timestamp_sys'</span>])
+baro = pd.read_csv(<span class="st">"baro_20261101_083000.csv"</span>, comment=<span class="st">'#'</span>, parse_dates=[<span class="st">'timestamp_sys'</span>])
 
 duracion_s = (imu[<span class="st">'timestamp_sys'</span>].max() -
-              imu[<span class="st">'timestamp_sys'</span>].min()) / <span class="nb">1e9</span>
+              imu[<span class="st">'timestamp_sys'</span>].min()).total_seconds()
 
 <span class="kw">print</span>(<span class="st">f"Duración: {duracion_s/60:.1f} min"</span>)
 <span class="kw">print</span>(<span class="st">f"IMU:  {len(imu):>7,} filas — esperadas: {duracion_s*100:>7,.0f}"</span>)

@@ -79,16 +79,16 @@
           <td><code>datos/YYYYMMDD/</code> local</td>
         </tr>
         <tr>
-          <td>4. Fusión</td>
+          <td>4. Carga</td>
           <td>PC de análisis</td>
-          <td><code>fusion_sensores.py</code></td>
-          <td>DataFrame a 100 Hz (IMU + GNSS + baro)</td>
+          <td><code>cargar_datos.py</code></td>
+          <td>Tablas de IMU, baro y GNSS por sesión, sin mezclarlas</td>
         </tr>
         <tr>
-          <td>5. Preprocesamiento</td>
+          <td>5. Ventanas</td>
           <td>PC de análisis</td>
-          <td><code>preprocesar.py</code></td>
-          <td>Matriz de 19 features, régimen &ge; 50 km/h</td>
+          <td><code>ventanas.py</code></td>
+          <td>Una fila por segundo con 16 features, régimen &ge; 50 km/h</td>
         </tr>
       </table>
 
@@ -166,11 +166,11 @@
         </tr>
       </table>
 
-      <p>Los datos no se escriben muestra a muestra a disco. Cada proceso acumula muestras en un buffer en RAM y realiza volcados periódicos, equilibrando el consumo de memoria con el desgaste de la microSD. Al apagar la unidad con el botón físico, cada proceso cierra su buffer y su archivo correctamente antes de terminar.</p>
+      <p>Los datos no se escriben muestra a muestra a disco. Cada proceso acumula unos 60 segundos de muestras en un buffer en RAM y las vuelca de una vez, equilibrando el consumo de memoria con el desgaste de la microSD. Cada archivo empieza con líneas de comentario (<code>#</code>) que guardan los parámetros de la captura, seguidas del encabezado de columnas. Al apagar la unidad con el botón físico, cada proceso cierra su buffer y su archivo correctamente antes de terminar.</p>
 
       <div class="callout callout-warn">
-        <span class="tag">archivo GNSS opcional</span>
-        <p style="margin-bottom:0;">El archivo <code>gnss_*.csv</code> puede estar ausente si no se obtuvo fix satelital durante la sesión. Los archivos IMU y barométrico siempre están presentes. <code>fusion_sensores.py</code> lo maneja como caso normal, dejando las columnas GNSS en <code>NaN</code>.</p>
+        <span class="tag">el GNSS escribe desde el primer fix</span>
+        <p style="margin-bottom:0;">El receptor necesita tiempo para obtener su primer fix tras el encendido (en las pruebas, entre unos 3 y 4 minutos). El proceso GNSS descarta las tramas sin fix, así que el archivo <code>gnss_*.csv</code> no tiene filas durante ese tiempo y, si el fix nunca llega, queda solo con la cabecera. Los archivos IMU y barométrico registran desde el inicio de la sesión. <code>cargar_datos.py</code> maneja la falta de GNSS como caso normal, y <code>ventanas.py</code> recorta el arranque (ver <a href="pipeline_analisis.html">Pipeline — Análisis</a>).</p>
       </div>
     </section>
 
@@ -181,7 +181,7 @@
 
       <ol>
         <li>Espera conexión a internet (WiFi o punto de acceso móvil)</li>
-        <li>Sincroniza el RTC vía NTP y propaga el tiempo al reloj del sistema con <code>hwclock --systohc</code></li>
+        <li>Activa NTP y espera hasta 30 s a que <code>systemd-timesyncd</code> confirme la sincronización, con lo que el RTC queda actualizado (ver <a href="rtc_sincronizacion.html">RTC y sincronización horaria</a>)</li>
         <li>Autentica con la API de Google Drive mediante OAuth 2.0</li>
         <li>Sube cada archivo CSV a <code>proyecto-gnss/YYYYMMDD/</code> en Drive</li>
         <li>Verifica la integridad comparando el MD5 local con el reportado por Drive</li>

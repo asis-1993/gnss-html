@@ -50,12 +50,42 @@
     <header class="page-header">
       <p class="kicker">Análisis de datos</p>
       <h1>Pipeline — Análisis</h1>
-      <p class="lede">Procesamiento de los datos en la PC de análisis: descarga desde Drive, fusión de los tres sensores en un único DataFrame y preprocesamiento hacia la matriz de features.</p>
+      <p class="lede">Procesamiento de los datos en la PC de análisis: descarga desde Drive, carga de las sesiones y resumen en ventanas de 1 segundo con las 16 features que entran al modelo.</p>
     </header>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
-      <h2>Descarga — <code>descargar_datos.py</code></h2>
+      <h2>Visión general</h2>
+      <p>La PC de análisis ejecuta tres módulos de Python, cada uno con una responsabilidad. Dos cuadernos de Jupyter los ejecutan en orden y muestran lo que ocurre en cada paso.</p>
+
+      <table>
+        <tr><th>Etapa</th><th>Módulo</th><th>Cuaderno</th><th>Resultado</th></tr>
+        <tr>
+          <td>1. Descarga</td>
+          <td><code>descargar_datos.py</code></td>
+          <td><code>01_descarga.ipynb</code></td>
+          <td>CSV en <code>datos/YYYYMMDD/</code></td>
+        </tr>
+        <tr>
+          <td>2. Carga</td>
+          <td><code>cargar_datos.py</code></td>
+          <td><code>02_analisis.ipynb</code></td>
+          <td>Tres tablas por sesión (IMU, baro, GNSS), sin mezclarlas</td>
+        </tr>
+        <tr>
+          <td>3. Ventanas</td>
+          <td><code>ventanas.py</code></td>
+          <td><code>02_analisis.ipynb</code></td>
+          <td>Una fila por segundo con 16 features</td>
+        </tr>
+      </table>
+
+      <p>Todo el procesamiento ocurre en memoria. El único archivo intermedio es un <code>.parquet</code> con la tabla de ventanas, que el cuaderno 02 guarda al final. Los CSV originales no se modifican.</p>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Descarga: <code>descargar_datos.py</code></h2>
       <p>Descarga las sesiones desde Google Drive a la PC de análisis. Es el punto de entrada al pipeline de análisis.</p>
 
       <h3>Estructura en Drive</h3>
@@ -76,9 +106,15 @@
         <p style="margin-bottom:0;">El nombre sigue el patrón <code>{sensor}_{YYYYMMDD}_{HHMMSS}.csv</code>. La hora corresponde al momento de inicio de la sesión. El RTC sincroniza con NTP antes de cada sincronización, por lo que este timestamp es confiable como identificador de sesión.</p>
       </div>
 
+      <h3>Formato de los CSV</h3>
+      <p>Cada archivo empieza con líneas de comentario que comienzan con <code>#</code> y guardan los parámetros de la captura (por ejemplo <code>gnss_mode</code>, <code>imu_rate_hz</code>, <code>imu_range_g</code> o <code>baro_rate_hz</code>). Después viene la fila de encabezado y los datos. Para leerlos con pandas se indica el carácter de comentario:</p>
+      <pre><code>df = pd.read_csv("imu_20260829_002453.csv", comment="#")
+df["timestamp_sys"] = pd.to_datetime(df["timestamp_sys"])</code></pre>
+      <p><code>timestamp_sys</code> es la hora local del dispositivo como texto, con microsegundos (<code>YYYY-MM-DD HH:MM:SS.ffffff</code>). Los tres sensores usan el mismo reloj, de modo que sus marcas de tiempo son comparables entre sí.</p>
+
       <h3>Modos de uso</h3>
 
-      <p><strong>Listar sesiones disponibles</strong> — sin descargar nada:</p>
+      <p><strong>Listar sesiones disponibles</strong> sin descargar nada:</p>
       <pre><code>python3 descargar_datos.py --listar</code></pre>
       <pre><code>INFO: Conectado a Google Drive.
 INFO: Modo listado - no se descargará nada
@@ -90,7 +126,7 @@ INFO:    Sesión 20260910_190817: baro, gnss, imu</code></pre>
       <p><strong>Descargar un día específico:</strong></p>
       <pre><code>python3 descargar_datos.py --fecha 20261030</code></pre>
 
-      <p><strong>Descargar todo</strong> — los archivos que ya existen localmente con el mismo MD5 se omiten:</p>
+      <p><strong>Descargar todo.</strong> Los archivos que ya existen localmente con el mismo MD5 se omiten:</p>
       <pre><code>python3 descargar_datos.py</code></pre>
       <pre><code>Resumen:
   Archivos en Drive : 106
@@ -98,9 +134,20 @@ INFO:    Sesión 20260910_190817: baro, gnss, imu</code></pre>
   Ya existían       : 4
   Con error         : 0</code></pre>
 
+      <h3>Cuaderno <code>01_descarga.ipynb</code></h3>
+      <p>El mismo flujo está disponible como cuaderno, con una celda por paso. Importa las funciones de <code>descargar_datos.py</code>, de modo que el script y el cuaderno hacen exactamente lo mismo:</p>
+      <ol>
+        <li>Verifica que <code>token.json</code> exista en el directorio del cuaderno.</li>
+        <li>Conecta con Google Drive.</li>
+        <li>Lista las sesiones disponibles en Drive.</li>
+        <li>Lista lo que ya está descargado en <code>datos/</code>.</li>
+        <li>Descarga lo pendiente. Con la variable <code>fecha_filtro</code> se limita a un día; con <code>None</code> descarga todo.</li>
+        <li>Muestra un resumen final: por cada sesión, si tiene archivo IMU, baro y GNSS.</li>
+      </ol>
+
       <h3>Estructura local</h3>
       <p>Los archivos se guardan en <code>datos/</code>, replicando la organización de Drive:</p>
-      <pre><code>gnss-project-analysis/
+      <pre><code>gnss-analysis/
 ├── datos/
 │   ├── 20260829/
 │   │   ├── baro_20260829_002453.csv
@@ -108,56 +155,77 @@ INFO:    Sesión 20260910_190817: baro, gnss, imu</code></pre>
 │   │   └── imu_20260829_002453.csv
 │   └── 20261030/
 │       ├── imu_20261030_091543.csv
-│       └── baro_20261030_091543.csv    ← gnss ausente si no hubo fix
+│       ├── baro_20261030_091543.csv
+│       └── gnss_20261030_091543.csv    ← solo cabecera si no hubo fix
+├── resultados/         ← parquet intermedio (los .parquet están en .gitignore)
 ├── descargar_datos.py
+├── cargar_datos.py
+├── ventanas.py
+├── 01_descarga.ipynb
+├── 02_analisis.ipynb
 ├── token.json          ← no se sube a git (.gitignore)
 └── .gitignore</code></pre>
 
       <div class="callout callout-warn">
         <span class="tag">importante</span>
-        <p style="margin-bottom:0;">El directorio <code>datos/</code> y el archivo <code>token.json</code> están excluidos del repositorio git mediante <code>.gitignore</code>. El token nunca debe commitearse — contiene credenciales OAuth que dan acceso a Google Drive del proyecto.</p>
+        <p style="margin-bottom:0;">El directorio <code>datos/</code>, los archivos <code>.csv</code> y <code>.parquet</code> y el archivo <code>token.json</code> están excluidos del repositorio git mediante <code>.gitignore</code>. El token nunca debe commitearse: contiene credenciales OAuth que dan acceso a Google Drive del proyecto.</p>
       </div>
 
       <h3>Verificación de integridad</h3>
-      <p>Antes de guardar cada archivo, el script calcula el MD5 del archivo descargado y lo compara con el MD5 que reporta la API de Google Drive. Si coinciden, el archivo se guarda. Si ya existe un archivo local con el mismo MD5, la descarga se omite. Esto garantiza que los archivos locales son idénticos a los que subió la Raspberry Pi, y que ejecutar el script varias veces no duplica ni sobreescribe datos correctos.</p>
+      <p>Antes de dar por buena cada descarga, el script calcula el MD5 del archivo guardado y lo compara con el MD5 que reporta la API de Google Drive. Si coinciden, el archivo se conserva. Si no coinciden, el archivo se elimina y se registra un error. Si ya existe un archivo local con el mismo MD5, la descarga se omite. Esto garantiza que los archivos locales son idénticos a los que subió la Raspberry Pi, y que ejecutar el script varias veces no duplica ni sobreescribe datos correctos.</p>
 
       <h3>Requisitos</h3>
-      <p>El script requiere el entorno conda <code>gnss-analysis</code> activo. El archivo <code>token.json</code> debe estar en el mismo directorio que el script — se genera una sola vez siguiendo la guía <a href="sincronizacion_drive.html">Sincronización con Google Drive</a>. El mismo token que usa la Raspberry Pi es válido para la descarga, ya que ambos usan el scope <code>https://www.googleapis.com/auth/drive</code>.</p>
+      <p>El script requiere el entorno conda <code>gnss-analysis</code> activo. El archivo <code>token.json</code> debe estar en el mismo directorio que el script. Se genera una sola vez siguiendo la guía <a href="sincronizacion_drive.html">Sincronización con Google Drive</a>. El mismo token que usa la Raspberry Pi es válido para la descarga, ya que ambos usan el scope <code>https://www.googleapis.com/auth/drive</code>.</p>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
-      <h2>Fusión de sensores — <code>fusion_sensores.py</code></h2>
-      <p>Los tres archivos CSV operan a frecuencias distintas. <code>fusion_sensores.py</code> los integra en un único DataFrame a 100 Hz usando el IMU como eje temporal.</p>
+      <h2>Carga de sesiones: <code>cargar_datos.py</code></h2>
+      <p>Lista y carga las sesiones que están en <code>datos/</code>. Entrega las tablas de IMU, barométrico y GNSS por separado, sin mezclarlas. La unión de los tres sensores se hace después, en <code>ventanas.py</code>.</p>
+
+      <h3>Modelo de sesión</h3>
+      <p>Una sesión es un periodo continuo de grabación, es decir, un encendido del dispositivo. Una sesión es válida si existe al menos su archivo IMU. El sistema solo enlista las sesiones disponibles; qué sesiones analizar (una o un rango) lo decide el usuario.</p>
 
       <h3>API pública</h3>
-      <pre><code>from fusion_sensores import listar_dias, listar_sesiones, cargar_sesiones
+      <pre><code>from cargar_datos import listar_dias, listar_sesiones, iterar_sesiones
 
 # Ver días disponibles
 for dia in listar_dias():
     print(dia)
 
-# Ver sesiones de un día
+# Ver sesiones de un día (hora, duración, si tiene GNSS y distancia)
 for s in listar_sesiones("20261030"):
     print(s)
 
-# Cargar una sesión
-df, sesiones = cargar_sesiones(
-    desde=("20261030", "152022"),
-    hasta=("20261030", "152022"),
-)
+# Cargar una sesión (desde == hasta) o un rango que puede cruzar medianoche
+for datos in iterar_sesiones(("20261030", "221223"),
+                             ("20261031", "012343")):
+    print(datos.sesion, len(datos.imu), len(datos.baro), len(datos.gnss))</code></pre>
 
-# Cargar un rango (puede cruzar medianoche, máximo 7 días)
-df, sesiones = cargar_sesiones(
-    desde=("20261030", "221223"),
-    hasta=("20261031", "012343"),
-)</code></pre>
+      <p>El rango está limitado a 7 días de calendario para mantener el volumen de datos manejable. Las sesiones se cargan una por una, de modo que no se acumulan todas en memoria al mismo tiempo.</p>
 
-      <h3>Estrategia de fusión</h3>
-      <p>La fusión usa <code>merge_asof(direction="backward")</code>: cada muestra IMU hereda el valor GNSS y barométrico más reciente sin exceder su marca de tiempo. No se generan valores interpolados. Los períodos sin fix GNSS quedan con <code>NaN</code> en las columnas de posición y velocidad.</p>
+      <h3>Tratamiento al cargar</h3>
+
+      <table>
+        <tr><th>Sensor</th><th>Tratamiento</th></tr>
+        <tr>
+          <td>IMU</td>
+          <td>Se descartan los primeros 0.1 s de cada sesión. Al arrancar, el sensor entrega unas primeras filas en cero (menos de 0.1 s). Solo se recorta el inicio: los ceros que aparezcan después, dentro de la captura, se conservan.</td>
+        </tr>
+        <tr>
+          <td>GNSS (opcional)</td>
+          <td>Las filas que no cumplen los criterios de calidad tienen sus columnas de posición, velocidad y rumbo en <code>NaN</code>. Si el archivo no existe o solo tiene la cabecera, se entrega una tabla vacía con las mismas columnas, de modo que el esquema es igual en todas las sesiones.</td>
+        </tr>
+        <tr>
+          <td>Barométrico</td>
+          <td>Se entrega tal como viene en el CSV.</td>
+        </tr>
+      </table>
+
+      <p>No se imputa ningún valor. Una sesión más corta que el recorte inicial se omite con un aviso.</p>
 
       <h3>Filtro de calidad GNSS</h3>
-      <p>Antes de la fusión, cada trama GNSS se evalúa. Las que no cumplen ambos criterios tienen sus columnas de posición y velocidad invalidadas, pero <code>hdop</code> y <code>num_sats</code> se conservan para trazabilidad.</p>
+      <p>Cada fila GNSS se evalúa. Las que no cumplen ambos criterios tienen sus columnas de posición y velocidad invalidadas, pero <code>hdop</code> y <code>num_sats</code> se conservan para trazabilidad.</p>
 
       <table>
         <tr><th>Criterio</th><th>Umbral</th><th>Columnas afectadas si falla</th></tr>
@@ -167,120 +235,196 @@ df, sesiones = cargar_sesiones(
           <td rowspan="2"><code>latitude, longitude, altitude_m, speed_kmh, course</code> → <code>NaN</code></td>
         </tr>
         <tr>
-          <td>Satélites visibles</td>
+          <td>Satélites en uso</td>
           <td>&ge; 4</td>
         </tr>
       </table>
+
+      <div class="callout">
+        <span class="tag">archivo GNSS</span>
+        <p style="margin-bottom:0;">El archivo <code>gnss_*.csv</code> se crea al iniciar la captura, pero el programa solo escribe filas desde que el receptor obtiene su primer fix. Si nunca lo obtuvo, el archivo queda con la cabecera y sin datos. Un archivo ausente indica normalmente que el puerto serie del receptor no se pudo abrir. <code>cargar_datos.py</code> trata ambos casos igual.</p>
+      </div>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
-      <h2>Preprocesamiento — <code>preprocesar.py</code></h2>
-      <p>Recibe el DataFrame fusionado y entrega la matriz de features lista para el pipeline de clasificación.</p>
+      <h2>Ventanas de 1 segundo: <code>ventanas.py</code></h2>
+      <p>Resume cada sesión en ventanas de 1 segundo y construye la tabla de entrada al pipeline de detección de anomalías: una fila por ventana, con los estadísticos de los tres sensores.</p>
 
-      <pre><code>from fusion_sensores import cargar_sesiones
-from preprocesar import preprocesar, FEATURES
+      <h3>Idea general</h3>
+      <p>Cada sensor se resume por separado sobre su propio reloj (<code>timestamp_sys</code>), sin llevar los tres a una misma frecuencia. El IMU aporta unas 100 muestras por ventana. El GNSS y el barométrico aportan unas 5 muestras reales cada uno. Las tres tablas se unen por número de ventana.</p>
+      <p>Así los cambios de velocidad y de presión se calculan con muestras reales, y no con valores repetidos para completar 100 filas por segundo. Una fila por segundo no pierde la información de los eventos: la aceleración, el giro y el jerk máximos de cada segundo quedan resumidos en las features.</p>
 
-df_raw, _ = cargar_sesiones(
-    desde=("20261030", "152022"),
-    hasta=("20261030", "152022"),
-)
-df = preprocesar(df_raw)
-X  = df[FEATURES].values   # matriz de entrada al pipeline ML</code></pre>
+      <h3>Cómo se forman las ventanas</h3>
+      <ul>
+        <li>El IMU define las ventanas. La primera ventana empieza en la primera fila del IMU, ya sin el recorte inicial, y cada ventana dura 1 s. Ninguna ventana cruza el límite entre dos sesiones.</li>
+        <li>Una muestra de cualquier sensor pertenece a la ventana <em>k</em> = ⌊(<em>t</em> &minus; <em>t</em><sub>0</sub>) / 1 s⌋.</li>
+        <li>Se descartan las ventanas con menos del 80 % de las muestras esperadas del IMU (80 de 100). Normalmente solo ocurre con la última ventana parcial de la sesión.</li>
+        <li>El GNSS y el barométrico se unen a la ventana del IMU. Si en una ventana no hay muestras de alguno de ellos, sus columnas quedan en <code>NaN</code>.</li>
+      </ul>
+
+      <h3>Recorte por arranque en frío del GNSS</h3>
+      <p>Al encender el sistema, el receptor tarda en obtener su primer fix. Durante ese tiempo el IMU y el barométrico ya registran, pero no hay velocidad. Para que un <code>NaN</code> posterior se deba a falta de cobertura y no al arranque, cada sesión se recorta desde su inicio hasta la primera ventana con GNSS válido (al menos 3 muestras con velocidad válida), con un tope de 300 s:</p>
+
+      <table>
+        <tr><th>Situación</th><th>Qué se recorta</th></tr>
+        <tr>
+          <td>El primer fix llega antes de 300 s</td>
+          <td>Desde el inicio hasta esa ventana</td>
+        </tr>
+        <tr>
+          <td>El fix llega después de 300 s, o nunca</td>
+          <td>Solo los primeros 300 s. El resto se conserva con velocidad en <code>NaN</code>, y el registro avisa con un mensaje <code>[FALTA]</code></td>
+        </tr>
+        <tr>
+          <td>Sesión de menos de 300 s sin fix</td>
+          <td>Queda sin ventanas y se excluye de la tabla, con un aviso</td>
+        </tr>
+      </table>
+
+      <p>En las sesiones de prueba, el primer fix válido llegó entre unos 3 y 4 minutos después de encender el sistema, por eso el tope es de 5 minutos. El recorte se aplica antes del filtro de velocidad, porque la primera ventana con fix no depende de que el vehículo vaya rápido. Se puede desactivar con <code>arranque_gnss_max_s=None</code>.</p>
+
+      <div class="callout">
+        <span class="tag">por qué un tope y no solo "hasta el primer fix"</span>
+        <p style="margin-bottom:0;">Sin tope, una sesión con un fix muy tardío perdería ese tramo completo, aunque el vehículo ya estuviera en marcha. Con el tope, lo más que se pierde son 5 minutos por sesión.</p>
+      </div>
+
+      <h3>Muestras mínimas del GNSS por ventana</h3>
+      <p>El GNSS entrega unas 5 muestras por ventana (5 Hz). Una ventana necesita al menos 3 muestras con velocidad válida para tener <code>speed_mean</code> y <code>delta_speed</code>. Con una o dos, la media es poco representativa y el cambio de velocidad sale muy ruidoso, porque las muestras quedan muy juntas en el tiempo. Si no las tiene, ambas features quedan en <code>NaN</code>; la ventana no se descarta, porque su IMU y su barométrico siguen siendo válidos.</p>
+      <p>La columna <code>n_gnss</code> guarda cuántas muestras con velocidad válida tuvo cada ventana (0 si no hubo filas GNSS). La posición (latitud, longitud y altitud) no usa este mínimo: con pocas muestras sigue sirviendo para ubicar la ventana.</p>
 
       <h3>Filtro de régimen de velocidad</h3>
-      <p>El análisis se focaliza en el régimen de alta velocidad. El filtro clasifica cada fila en tres categorías:</p>
+      <p>El análisis se focaliza en el régimen de alta velocidad. El filtro se aplica por ventana, sobre <code>speed_mean</code>, y clasifica en tres categorías:</p>
 
       <table>
         <tr><th>Condición</th><th>Acción</th><th>Razón</th></tr>
         <tr>
-          <td><code>speed_kmh &ge; 50</code></td>
+          <td><code>speed_mean &ge; 50 km/h</code></td>
           <td>Conservar</td>
           <td>Régimen carretero confirmado</td>
         </tr>
         <tr>
-          <td><code>speed_kmh &lt; 50</code></td>
+          <td><code>speed_mean &lt; 50 km/h</code></td>
           <td>Descartar</td>
           <td>Baja velocidad confirmada</td>
         </tr>
         <tr>
-          <td><code>speed_kmh = NaN</code></td>
+          <td><code>speed_mean = NaN</code></td>
           <td>Conservar</td>
-          <td>Régimen desconocido: el GNSS no pudo calcular la velocidad, pero el vehículo pudo estar a alta velocidad (tormenta, cañón, túnel). IMU y baro siguen disponibles.</td>
+          <td>Régimen desconocido: el GNSS no pudo calcular la velocidad, pero el vehículo pudo estar a alta velocidad. El IMU y el baro siguen disponibles.</td>
         </tr>
       </table>
 
       <div class="callout callout-warn">
         <span class="tag">NaN no es baja velocidad</span>
-        <p style="margin-bottom:0;">Un <code>NaN</code> en <code>speed_kmh</code> indica que <code>hdop</code> o <code>num_sats</code> superaron el umbral de calidad, no que el vehículo esté detenido. Descartar esas filas implicaría perder eventos de riesgo ocurridos con señal GNSS degradada.</p>
+        <p style="margin-bottom:0;">Un <code>NaN</code> en <code>speed_mean</code> indica que la ventana no reunió muestras GNSS válidas (por HDOP, satélites o ausencia de señal), no que el vehículo esté detenido. Descartar esas ventanas implicaría perder eventos ocurridos con señal GNSS degradada.</p>
       </div>
 
-      <h3>Vector de 19 features</h3>
+      <h3>Vector de 16 features</h3>
+      <p>Cada ventana se resume en 16 features: 13 del IMU, 2 del GNSS y 1 del barométrico. Las magnitudes son <code>accel_mag</code> = &radic;(acc_x² + acc_y² + acc_z²) y <code>gyro_mag</code> = &radic;(gyr_x² + gyr_y² + gyr_z²).</p>
 
       <table>
         <tr><th>Origen</th><th>Feature</th><th>Descripción</th></tr>
         <tr>
-          <td rowspan="2">IMU directo</td>
-          <td><code>acc_x, acc_y, acc_z</code></td>
-          <td>Aceleración lineal por eje (g)</td>
+          <td rowspan="7">IMU (13)</td>
+          <td><code>accel_mag_mean, accel_mag_std, accel_mag_max</code></td>
+          <td>Media, desviación estándar y máximo de la magnitud de aceleración en la ventana</td>
         </tr>
         <tr>
-          <td><code>gyr_x, gyr_y, gyr_z</code></td>
-          <td>Velocidad angular por eje (°/s)</td>
+          <td><code>gyro_mag_mean, gyro_mag_std, gyro_mag_max</code></td>
+          <td>Media, desviación estándar y máximo de la magnitud de giro en la ventana</td>
         </tr>
         <tr>
-          <td rowspan="5">IMU derivado</td>
-          <td><code>accel_mag</code></td>
-          <td>Magnitud del vector de aceleración</td>
+          <td><code>jerk_max</code></td>
+          <td>Máximo de |d <code>accel_mag</code> / dt| en la ventana</td>
         </tr>
         <tr>
-          <td><code>gyro_mag</code></td>
-          <td>Magnitud del vector de giro</td>
+          <td><code>acc_x_mean, acc_y_mean, acc_z_mean</code></td>
+          <td>Aceleración media por eje. Conserva la dirección (frenada, aceleración, curva) y la inclinación respecto a la gravedad</td>
         </tr>
         <tr>
-          <td><code>jerk</code></td>
-          <td>Derivada de <code>accel_mag</code> respecto al tiempo</td>
+          <td><code>gyr_x_mean, gyr_y_mean, gyr_z_mean</code></td>
+          <td>Velocidad angular media por eje</td>
         </tr>
         <tr>
-          <td><code>accel_mag_mean, accel_mag_std</code></td>
-          <td>Media y desviación estándar de aceleración en ventana de 1 s</td>
-        </tr>
-        <tr>
-          <td><code>gyro_mag_mean, gyro_mag_std</code></td>
-          <td>Media y desviación estándar de giro en ventana de 1 s</td>
-        </tr>
-        <tr>
-          <td rowspan="4">GNSS</td>
-          <td><code>speed_kmh</code></td>
-          <td>Velocidad sobre el suelo (puede ser NaN)</td>
-        </tr>
-        <tr>
-          <td><code>course</code></td>
-          <td>Rumbo 0–360° (puede ser NaN)</td>
+          <td rowspan="2">GNSS (2)</td>
+          <td><code>speed_mean</code></td>
+          <td>Velocidad media de la ventana (km/h). Requiere 3 muestras válidas</td>
         </tr>
         <tr>
           <td><code>delta_speed</code></td>
-          <td>Variación de velocidad entre tramas GNSS consecutivas</td>
+          <td>Cambio de velocidad: (último &minus; primero) / tiempo transcurrido entre ambas muestras, en km/h por segundo. Requiere 3 muestras válidas</td>
         </tr>
         <tr>
-          <td><code>delta_course</code></td>
-          <td>Variación circular de rumbo (maneja cruce 0°/360°)</td>
-        </tr>
-        <tr>
-          <td rowspan="2">Barométrico</td>
-          <td><code>pressure_hpa</code></td>
-          <td>Presión barométrica (hPa)</td>
-        </tr>
-        <tr>
+          <td>Barométrico (1)</td>
           <td><code>grad_presion</code></td>
-          <td>Gradiente de presión entre muestras consecutivas</td>
+          <td>Cambio de presión: (último &minus; primero) / tiempo transcurrido, en hPa por segundo. Distingue subida, bajada o terreno plano</td>
         </tr>
       </table>
 
+      <p>La aceleración se expresa en m/s² (la gravedad en reposo da cerca de 9.8). Las unidades del giroscopio son las del CSV.</p>
+
+      <h3>Columnas informativas (no entran al modelo)</h3>
+      <p>La tabla conserva además columnas que sirven para ubicar y auditar cada ventana, pero que no son features:</p>
+      <table>
+        <tr><th>Columna</th><th>Contenido</th></tr>
+        <tr><td><code>sesion</code>, <code>n_imu</code>, <code>n_gnss</code></td><td>Sesión de origen, muestras del IMU en la ventana y muestras GNSS con velocidad válida</td></tr>
+        <tr><td><code>latitude, longitude, altitude_m</code></td><td>Posición media de la ventana</td></tr>
+        <tr><td><code>course</code>, <code>delta_course</code></td><td>Último rumbo de la ventana y su cambio circular (maneja el cruce 0°/360°), en grados por segundo</td></tr>
+        <tr><td><code>pressure_hpa</code></td><td>Presión media de la ventana</td></tr>
+        <tr><td><code>hdop</code>, <code>num_sats</code></td><td>Peor HDOP y menor número de satélites de la ventana</td></tr>
+      </table>
+      <p>El rumbo y la presión absolutos dependen de dónde estaba el vehículo y no de cómo conducía, por eso no son features. <code>delta_course</code> se calcula pero tampoco entra: el rumbo del GNSS es ruidoso (cerca de 2° por segundo al derivarlo), repite lo que mide el giroscopio y, al ser último menos primero, un giro que regresa dentro de la misma ventana se cancela.</p>
+
+      <h3>Uso</h3>
+      <pre><code>from ventanas import construir_ventanas, FEATURES
+
+df, sesiones = construir_ventanas(
+    desde=("20261030", "152022"),
+    hasta=("20261030", "152022"),
+)
+X = df[FEATURES]   # una fila por ventana, 16 columnas</code></pre>
+      <p>La tabla resultante está indexada por el inicio de cada ventana (<code>timestamp_ventana</code>) y contiene las 16 features más las columnas informativas. <code>sesiones</code> es la lista de sesiones que aportaron ventanas: una sesión que queda vacía se excluye con un aviso en el registro.</p>
+
+      <div class="callout">
+        <span class="tag">NaN sin imputar</span>
+        <p style="margin-bottom:0;">Los <code>NaN</code> no se imputan. Las ventanas cuyas features de velocidad quedan en <code>NaN</code> llegan a la tabla tal cual. La decisión de cómo tratarlas se toma en la etapa de modelado, con la auditoría del cuaderno 02 a la vista.</p>
+      </div>
+
       <div class="callout">
         <span class="tag">sensor primario</span>
-        <p style="margin-bottom:0;">El IMU es el sensor primario: siempre disponible, nunca opcional. El GNSS aporta velocidad y rumbo cuando la señal lo permite. El pipeline continúa operando con IMU y barométrico cuando el GNSS está degradado. Ningún evento de riesgo se descarta por ausencia de señal GNSS.</p>
+        <p style="margin-bottom:0;">El IMU es el sensor primario: siempre está disponible y define las ventanas. El GNSS aporta velocidad cuando la señal lo permite. Las ventanas con GNSS degradado conservan sus features inerciales y barométricas, y no se descartan en esta etapa.</p>
       </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section>
+      <h2>Cuaderno <code>02_analisis.ipynb</code></h2>
+      <p>Ejecuta la carga y el resumen en ventanas con las sesiones que el usuario elige, y deja el resultado listo para la detección de anomalías. Requiere los CSV descargados en <code>datos/</code>.</p>
+
+      <ol>
+        <li><strong>Configuración:</strong> importa los módulos y crea la carpeta <code>resultados/</code>.</li>
+        <li><strong>Sesiones disponibles:</strong> muestra los días y sus sesiones, con duración, si tienen GNSS y la distancia recorrida.</li>
+        <li><strong>Selección de rango:</strong> por defecto, todas las sesiones del último día. Para otro rango se fijan <code>DESDE</code> y <code>HASTA</code>.</li>
+        <li><strong>Ventanas de 1 s:</strong> carga cada sesión, aplica el recorte de arranque, resume por sensor y aplica el filtro de velocidad. El registro muestra el primer fix de cada sesión y cuántas ventanas se recortaron o descartaron.</li>
+        <li><strong>Features:</strong> vista de las 16 columnas que entran al modelo.</li>
+        <li><strong>Auditoría de NaN:</strong> cuántas ventanas tienen features en <code>NaN</code>.</li>
+        <li><strong>Muestras del GNSS por ventana:</strong> distribución de <code>n_gnss</code>, para confirmar que el mínimo de 3 muestras es razonable.</li>
+        <li><strong>Continuidad temporal:</strong> resumen por sesión de las ventanas presentes y ausentes, y los huecos más largos. Los huecos se deben sobre todo al filtro de velocidad (paradas, poblados, tráfico lento).</li>
+        <li><strong>Resumen estadístico</strong> de las features.</li>
+        <li><strong>Guardar:</strong> escribe <code>resultados/YYYYMMDD_HHMMSS_ventanas.parquet</code>.</li>
+      </ol>
+
+      <div class="callout">
+        <span class="tag">formato parquet</span>
+        <p style="margin-bottom:0;">El archivo intermedio usa <code>.parquet</code> porque conserva los tipos de dato y ocupa mucho menos que un CSV. Para escribirlo y leerlo se necesita el paquete <code>pyarrow</code>, incluido en el entorno de análisis. Los archivos <code>.parquet</code> están excluidos del repositorio.</p>
+      </div>
+
+      <h3>Cuadernos y control de versiones</h3>
+      <p>Las salidas de las celdas pueden contener datos de las sesiones. Para que no lleguen al repositorio, el proyecto usa <code>nbstripout</code>, que borra las salidas de los cuadernos en el momento del commit. Se instala una vez por cada copia del repositorio, con el entorno activo:</p>
+      <pre><code>nbstripout --install
+nbstripout --status    # verificar que el filtro quedó activo</code></pre>
+      <p>Los cuadernos del repositorio se versionan sin salidas. Al volver a ejecutarlos localmente, las salidas aparecen en tu copia, pero no se suben.</p>
     </section>
 
     <footer class="page-footer">

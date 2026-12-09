@@ -80,7 +80,7 @@
 conda activate gnss-analysis</code></pre>
 
       <h3>Desde cero (primera vez)</h3>
-      <pre><code>conda create -n gnss-analysis python=3.11
+      <pre><code>conda create -n gnss-analysis python=3.12
 conda activate gnss-analysis
 
 # Dependencias del pipeline de datos
@@ -96,7 +96,10 @@ conda install matplotlib seaborn
 conda install -c conda-forge google-auth-oauthlib google-api-python-client
 
 # Utilidades
-conda install pyarrow jupyterlab</code></pre>
+conda install pyarrow jupyterlab
+
+# Limpieza de cuadernos antes de cada commit
+conda install -c conda-forge nbstripout</code></pre>
 
       <h3>Guardar el entorno actual en <code>environment.yml</code></h3>
       <pre><code># Exportar solo lo instalado manualmente (más limpio, multiplataforma)
@@ -119,11 +122,11 @@ conda env export > environment.yml</code></pre>
         <tr><th>Paquete</th><th>Uso en el proyecto</th></tr>
         <tr>
           <td><code>pandas</code></td>
-          <td>Lectura de CSV, fusión con <code>merge_asof</code>, filtros por velocidad</td>
+          <td>Lectura de CSV, resumen por ventanas de 1 s, filtro por velocidad</td>
         </tr>
         <tr>
           <td><code>numpy</code></td>
-          <td>Cálculo de magnitudes, jerk, gradientes y estadísticos de ventana</td>
+          <td>Cálculo de magnitudes, jerk, cambios por segundo y estadísticos de cada ventana</td>
         </tr>
         <tr>
           <td><code>scipy</code></td>
@@ -147,11 +150,15 @@ conda env export > environment.yml</code></pre>
         </tr>
         <tr>
           <td><code>pyarrow</code></td>
-          <td>Serialización eficiente de DataFrames (opcional, mejora rendimiento de pandas)</td>
+          <td>Lectura y escritura del archivo intermedio <code>.parquet</code> con las ventanas. Es necesario para guardar los resultados del cuaderno 02</td>
         </tr>
         <tr>
           <td><code>jupyterlab</code></td>
-          <td>Exploración interactiva de sesiones y desarrollo del pipeline</td>
+          <td>Cuadernos <code>01_descarga.ipynb</code> y <code>02_analisis.ipynb</code>, y exploración interactiva de sesiones</td>
+        </tr>
+        <tr>
+          <td><code>nbstripout</code></td>
+          <td>Borra las salidas de los cuadernos al hacer commit, para que los datos de las sesiones no lleguen al repositorio</td>
         </tr>
       </table>
     </section>
@@ -173,11 +180,11 @@ conda env export > environment.yml</code></pre>
         </tr>
         <tr>
           <td><strong>Terminal</strong></td>
-          <td>Ejecutar los scripts directamente: <code>python descargar_datos.py</code>, <code>python fusion_sensores.py</code>, etc.</td>
+          <td>Ejecutar la descarga directamente: <code>python descargar_datos.py</code>. <code>cargar_datos.py</code> y <code>ventanas.py</code> son módulos que se importan desde los cuadernos.</td>
         </tr>
         <tr>
           <td><strong>JupyterLab</strong></td>
-          <td>Lanzar con <code>jupyter lab</code> desde la terminal con el entorno activo.</td>
+          <td>Lanzar con <code>jupyter lab</code> desde la terminal con el entorno activo y abrir <code>01_descarga.ipynb</code> y después <code>02_analisis.ipynb</code>.</td>
         </tr>
       </table>
 
@@ -193,11 +200,20 @@ conda env export > environment.yml</code></pre>
 
       <pre><code>gnss-analysis/
   descargar_datos.py       ← descarga CSVs desde Google Drive (OAuth + MD5)
-  fusion_sensores.py       ← merge_asof + filtro calidad GNSS
-  preprocesar.py           ← filtro velocidad + 19 features
+  cargar_datos.py          ← lista y carga sesiones; recorte inicial y calidad GNSS
+  ventanas.py              ← ventanas de 1 s, recorte de arranque, filtro de velocidad, 16 features
+  01_descarga.ipynb        ← cuaderno: descarga de sesiones
+  02_analisis.ipynb        ← cuaderno: ventanas y archivo intermedio
   datos/                   ← en .gitignore (CSVs locales, no se suben al repo)
+  resultados/              ← parquet intermedio (los .parquet están en .gitignore)
   environment.yml          ← entorno Conda reproducible
   token.json               ← en .gitignore (credencial OAuth, nunca commitear)</code></pre>
+
+      <h3>Cuadernos limpios con <code>nbstripout</code></h3>
+      <p>Las salidas de las celdas de un cuaderno (tablas, gráficas, registros) se guardan dentro del archivo <code>.ipynb</code> y pueden contener datos de las sesiones. <code>nbstripout</code> se registra como filtro de git y las elimina automáticamente al hacer commit. La configuración vive en cada copia local del repositorio, por lo que se ejecuta una vez después de clonar, con el entorno activo:</p>
+      <pre><code>nbstripout --install
+nbstripout --status</code></pre>
+      <p>El segundo comando confirma que el filtro está instalado. Después de eso no hay que limpiar los cuadernos a mano: el archivo local conserva sus salidas y el commit las deja fuera.</p>
 
       <div class="callout callout-warn">
         <span class="tag">seguridad — token.json</span>
