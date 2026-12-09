@@ -167,27 +167,28 @@ conda env export > environment.yml</code></pre>
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section>
       <h2>Uso diario</h2>
-      <p>El entorno se activa desde la terminal antes de trabajar, independientemente de la herramienta que se use:</p>
-
-      <pre><code>conda activate gnss-analysis</code></pre>
-
-      <p>Con el entorno activo se puede trabajar de varias formas:</p>
+      <p>Si se necesita <code>conda activate</code> depende de la herramienta con la que se trabaje:</p>
 
       <table>
-        <tr><th>Herramienta</th><th>Cómo usarla con el entorno activo</th></tr>
-        <tr>
-          <td><strong>Visual Studio Code</strong></td>
-          <td>Seleccionar el intérprete <code>gnss-analysis</code> en la paleta de comandos (<em>Python: Select Interpreter</em>). Los cuadernos <code>.ipynb</code> usan ese mismo kernel.</td>
-        </tr>
+        <tr><th>Herramienta</th><th>¿Requiere <code>conda activate gnss-analysis</code>?</th><th>Cómo usarla</th></tr>
         <tr>
           <td><strong>Terminal</strong></td>
-          <td>Ejecutar la descarga directamente: <code>python descargar_datos.py</code>. <code>cargar_datos.py</code> y <code>ventanas.py</code> son módulos que se importan desde los cuadernos.</td>
+          <td>Sí</td>
+          <td>Activar el entorno y ejecutar la descarga directamente: <code>python descargar_datos.py</code>. <code>cargar_datos.py</code> y <code>ventanas.py</code> son módulos que se importan desde los cuadernos.</td>
         </tr>
         <tr>
           <td><strong>JupyterLab</strong></td>
-          <td>Lanzar con <code>jupyter lab</code> desde la terminal con el entorno activo y abrir <code>01_descarga.ipynb</code> y después <code>02_analisis.ipynb</code>.</td>
+          <td>Sí, antes de lanzarlo</td>
+          <td><code>jupyter lab</code> es un programa instalado dentro del entorno, así que el comando solo se encuentra con el entorno activo. Se lanza desde esa terminal y se abren <code>01_descarga.ipynb</code> y después <code>02_analisis.ipynb</code>. El kernel por defecto (<em>Python 3</em>) es el Python de ese mismo entorno.</td>
+        </tr>
+        <tr>
+          <td><strong>Visual Studio Code</strong></td>
+          <td>No, para los cuadernos</td>
+          <td>Con las extensiones <em>Python</em> y <em>Jupyter</em>, abrir el <code>.ipynb</code> y elegir el entorno <code>gnss-analysis</code> en <em>Select Kernel</em> (esquina superior derecha, o <em>Notebook: Select Notebook Kernel</em> en la paleta de comandos). VS Code recuerda la selección para ese cuaderno. Si se ejecuta un script desde la terminal integrada, conviene verificar que el indicador <code>(gnss-analysis)</code> aparezca en el prompt y, si no, ejecutar <code>conda activate gnss-analysis</code>.</td>
         </tr>
       </table>
+
+      <p>El kernel solo necesita el paquete <code>ipykernel</code>, que se instala como dependencia de <code>jupyterlab</code> en el <code>environment.yml</code>. Elegir un kernel en JupyterLab o VS Code selecciona el Python del entorno, pero no ejecuta <code>conda activate</code>; para estos cuadernos basta, porque solo dependen de librerías de Python.</p>
 
       <div class="callout">
         <span class="tag">no es necesario desactivar</span>
