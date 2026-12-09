@@ -296,3 +296,14 @@ li{margin-bottom:6px;}
   overflow-x:auto;
   color:var(--ink-soft);
 }
+
+/* ---------- Ajustes para pantallas angostas ---------- */
+.content{min-width:0;}
+img,svg{max-width:100%;height:auto;}
+pre{max-width:100%;overflow-x:auto;}
+p code,li code,td code,th code{overflow-wrap:anywhere;}
+@media (max-width:800px){
+  table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  th,td{padding:8px 10px;}
+  h1{font-size:1.9rem;}
+}
