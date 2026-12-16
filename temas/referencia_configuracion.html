@@ -60,6 +60,11 @@
         <p style="margin-bottom:0;">Antes de ejecutar estos pasos, el sistema debe estar iniciado en modo configuración: interruptor en posición central. En ese modo <code>configurar_sistema.py</code> queda disponible para modificar los parámetros del sistema vía SSH.</p>
       </div>
 
+      <div class="callout">
+        <span class="tag">ambiente virtual</span>
+        <p style="margin-bottom:0;">El ambiente virtual de Python <code>env_librerias_gnss</code> debe estar activo antes de ejecutar <code>configurar_sistema.py</code> o cualquier otro script del proyecto en la Raspberry Pi. En el ambiente están las librerías de los sensores. Se activa con <code>source env_librerias_gnss/bin/activate</code> desde <code>/home/adq/proyecto-gnss</code>, y el indicador del terminal muestra <code>(env_librerias_gnss)</code> al inicio. La Raspberry Pi no usa Conda.</p>
+      </div>
+
       <p>La siguiente configuración está optimizada para captura en régimen carretero: velocidades sostenidas, superficies pavimentadas y dinámica vehicular típica de carretera. Es aplicable a cualquier vehículo que opere en esas condiciones.</p>
 
       <div class="callout">

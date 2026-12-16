@@ -137,6 +137,11 @@
         <span class="tag">cuándo usarlo</span>
         <p style="margin-bottom:0;">Usar este modo antes de cualquier modificación de configuración. Los cambios en <code>config.json</code> (frecuencias de muestreo, modo GNSS, rangos del IMU) solo toman efecto al reiniciar en modo captura.</p>
       </div>
+
+      <div class="callout">
+        <span class="tag">ambiente virtual</span>
+        <p style="margin-bottom:0;">El servicio <code>adquisicion.service</code> usa directamente el Python del ambiente <code>env_librerias_gnss</code>, por lo que en captura y sincronización automáticas no hay que activar nada. Al trabajar por SSH en modo configuración, el ambiente sí debe activarse manualmente con <code>source /home/adq/proyecto-gnss/env_librerias_gnss/bin/activate</code> antes de ejecutar <code>configurar_sistema.py</code> u otro script.</p>
+      </div>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════ -->

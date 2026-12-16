@@ -165,7 +165,10 @@ python3 autorizar.py</code></pre>
 
       <pre><code>ssh adq@&lt;IP_RASPBERRY&gt;
 cd /home/adq/proyecto-gnss
+source env_librerias_gnss/bin/activate
 python3 sincronizacion.py</code></pre>
+
+      <p>El ambiente virtual <code>env_librerias_gnss</code> debe estar activo en la Raspberry Pi. Los pasos anteriores usaban Conda porque se ejecutan en la PC.</p>
 
       <p>Una sincronización exitosa produce una salida similar a:</p>
       <pre><code>[SYNC] INFO: Sesiones pendientes: 2

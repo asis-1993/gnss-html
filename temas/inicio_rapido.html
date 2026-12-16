@@ -83,8 +83,13 @@
       <div class="code-block">
         <div class="code-label">bash</div>
         <pre><code>cd /home/adq/proyecto-gnss
-conda activate gnss-analysis
+source env_librerias_gnss/bin/activate
 python3 configurar_sistema.py</code></pre>
+      </div>
+
+      <div class="callout">
+        <span class="tag">ambiente virtual</span>
+        <p style="margin-bottom:0;">La Raspberry Pi usa un ambiente virtual de Python (<code>env_librerias_gnss</code>), no Conda. El ambiente debe activarse en cada sesión SSH antes de hacer cambios de configuración. El indicador <code>(env_librerias_gnss)</code> al inicio de la línea de comandos confirma que está activo.</p>
       </div>
 
       <p>En el menú principal seleccionar la opción <strong>3 — Configurar sensor GNSS</strong> y dentro de ese submenú seleccionar <strong>5 — Configuración inicial recomendada</strong>. Esta secuencia realiza automáticamente:</p>
